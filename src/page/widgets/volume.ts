@@ -144,13 +144,33 @@ register({
   render(el, ctx) {
     const { t, fmt, calc } = ctx;
     const max = maxHR(ctx);
-    const acts = ctx.allActivities;
+    // the days before the window count in the first ramp and in the last 7 days
+    const acts = everyActivity(ctx);
     // the same numbers as the digest's weekly rampPct and load.monotony
-    const week = calc.loadSafety(acts, ctx.weeks, windowEnd(ctx), max, ctx.data.start);
+    const end = windowEnd(ctx);
+    // the week before the window gives the ramp of the first week, when it is whole, as in the digest
+    const before = addDays(ctx.from, -7);
+    const lead = before >= ctx.data.start ? 1 : 0;
+    const weeks = lead ? [before, ...ctx.weeks] : ctx.weeks;
+    const all = calc.loadSafety(acts, weeks, end, max, ctx.data.start);
+    const shown = <T>(values: T[]) => values.slice(lead);
+    const week = {
+      ...all,
+      load: shown(all.load),
+      ramp: shown(all.ramp),
+      flagged: shown(all.flagged),
+      weekMonotony: shown(all.weekMonotony),
+      weekStrain: shown(all.weekStrain),
+    };
     const { load, ramp, flagged, weekMonotony, weekStrain } = week;
     // none of the week's activities has a load: show n/a, not a 0 that was never measured
     const weekNa = week.unknown;
-    const estimated = acts.some((a) => calc.loadOf(a, max)?.estimate);
+    // only the activities that count here: the shown weeks and the last 7 days
+    const since = ctx.from < addDays(end, -6) ? ctx.from : addDays(end, -6);
+    const estimated = acts.some((a) => {
+      const d = dayOf(a);
+      return d !== undefined && d >= since && d <= end && calc.loadOf(a, max)?.estimate;
+    });
     append(
       el,
       kpiRow(

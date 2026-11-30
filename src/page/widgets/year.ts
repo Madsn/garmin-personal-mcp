@@ -475,13 +475,14 @@ yearTile("yearRecords", (el, ctx, y) => {
 yearTile("yearRecovery", (el, ctx, y) => {
   const { t, fmt } = ctx;
   if (!y.hrv && !y.rhr) return ctx.empty(el, t("yr.noRecovery"));
-  const rows = y.months
-    .map(({ month }) => ({
-      month: monthName(ctx, month),
-      hrv: y.hrv?.find((x) => x.month === month),
-      rhr: y.rhr?.find((x) => x.month === month),
-    }))
-    .filter((r) => r.hrv || r.rhr);
+  const all = y.months.map(({ month }) => ({
+    month: monthName(ctx, month),
+    hrv: y.hrv?.find((x) => x.month === month),
+    rhr: y.rhr?.find((x) => x.month === month),
+  }));
+  // a month without a value stays between two that have one, so the axis keeps its distance
+  const filled = (r: (typeof all)[number]) => Boolean(r.hrv || r.rhr);
+  const rows = all.slice(all.findIndex(filled), all.findLastIndex(filled) + 1);
   const measures = [
     {
       label: t("hrv.nightly"),

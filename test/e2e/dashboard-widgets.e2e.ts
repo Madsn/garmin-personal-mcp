@@ -36,6 +36,64 @@ const recordLabels = async (tab: string) => {
   );
 };
 
+const liftOf = (id: number, day: string, reps: number) => ({
+  id,
+  name: "Strength A",
+  type: "strength_training",
+  sport: "fitnessEquipment",
+  start: `${day} 18:00:00`,
+  duration: "40:00",
+  exercises: [
+    {
+      exercise: "Back Squat",
+      category: "Squat",
+      primaryMuscles: ["Quads"],
+      sets: Array.from({ length: reps }, () => ({ reps: 8, kg: 60 })),
+    },
+  ],
+});
+const averageOf = async (start: string, end: string, weeks: number, sessions: object[]) => {
+  const { page, errors } = await open(
+    browser,
+    pageFile({
+      data: { ...data, v: DASHBOARD_VERSION, start, end, weeks, activities: sessions },
+    }),
+    { hash: "#strengthTraining" },
+  );
+  const values = (await chartDataset(page, "muscleBalance", "Average sets per week"))
+    .data as number[];
+  expect(errors).toEqual([]);
+  return values;
+};
+const heaviestOf = async (sets: { reps: number; kg: number }[], second = sets.slice(0, 0)) => {
+  const activities = [
+    {
+      id: 1,
+      name: "Strength A",
+      type: "strength_training",
+      sport: "fitnessEquipment",
+      start: "2026-10-20 08:00:00",
+      duration: "40:00",
+      exercises: [
+        { exercise: "Back Squat", category: "Squat", sets },
+        ...(second.length > 0
+          ? [{ exercise: "Deadlift", category: "Deadlift", sets: second }]
+          : []),
+      ],
+    },
+  ];
+  const { page, errors } = await open(
+    browser,
+    pageFile({ data: { ...data, v: DASHBOARD_VERSION, activities } }),
+    { hash: "#strengthTraining" },
+  );
+  const text = await page
+    .locator("[data-id=records] .badge", { hasText: "Heaviest set" })
+    .innerText();
+  expect(errors).toEqual([]);
+  return text;
+};
+
 describe("strength board", () => {
   it("shows the Strength widgets", async () => {
     const { page, errors } = await open(browser, pageFile(), { hash: "#strengthTraining" });
@@ -55,6 +113,22 @@ describe("strength board", () => {
       /Push : pull sets\s*[\d.]+ : 1/,
     );
     expect(errors).toEqual([]);
+  });
+
+  it("averages the muscle sets without the week in progress, except when it is the only week", async () => {
+    // 4 weeks, 12 sets in each of the first 3 and 2 in the one in progress (a Wednesday)
+    const weeks = [
+      liftOf(1, "2026-10-06", 12),
+      liftOf(2, "2026-10-13", 12),
+      liftOf(3, "2026-10-20", 12),
+      liftOf(4, "2026-10-27", 2),
+    ];
+    expect(await averageOf("2026-10-05", "2026-10-28", 4, weeks)).toEqual([12]);
+    // the same data ends on the Sunday: the last week is whole
+    expect(await averageOf("2026-10-05", "2026-11-01", 4, weeks)).toEqual([9.5]);
+    // the week in progress is the only one (two sessions, as one alone shows no balance): it counts
+    const only = [weeks[3], liftOf(5, "2026-10-26", 2)];
+    expect(await averageOf("2026-10-26", "2026-10-28", 1, only)).toEqual([4]);
   });
 
   it("shows n/a in the exercises table for a value the sets do not give, and leaves out a skipped exercise", async () => {
@@ -585,6 +659,69 @@ describe("walk, hike, bike, swim and racket sport boards", () => {
       "30.0 km",
     ]);
     expect(errors).toEqual([]);
+  });
+
+  it("takes the time, not the distance, for the longest racket and strength session", async () => {
+    const base = { start: "2026-10-20 08:00:00", avgHR: 120 };
+    const padel = { ...base, type: "padel", sport: "racket" };
+    const lift = { ...base, type: "strength_training", sport: "fitnessEquipment" };
+    const activities = [
+      // a watch counts steps on the court: 4.2 km in 31 minutes against 3.1 km in 2 h 10 of play
+      { ...padel, id: 1, name: "Short Padel", km: 4.2, duration: "31:00", elapsed: "1:30:00" },
+      { ...padel, id: 2, name: "Long Padel", km: 3.1, duration: "40:00", elapsed: "2:10:00" },
+      { ...lift, id: 3, name: "Strength A", km: 1, duration: "40:00", elapsed: "1:20:00" },
+      { ...lift, id: 4, name: "Strength B", km: 0.2, duration: "50:00", elapsed: "1:10:00" },
+      // the longest moving time, not the longest session
+      { ...padel, id: 5, name: "Mid Padel", km: 1, duration: "50:00", elapsed: "1:05:00" },
+    ];
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: { ...data, v: DASHBOARD_VERSION, activities } }),
+    );
+    const longest = async (tab: string) => {
+      await page.click(`[data-tab=${tab}]`);
+      return page.$$eval("[data-id=records] .badge", (found) =>
+        found
+          .filter((b) => b.querySelector(".kpi-label")?.textContent?.startsWith("Longest"))
+          .map((b) => b.textContent ?? ""),
+      );
+    };
+    const racket = await longest("racket");
+    expect(racket).toHaveLength(1);
+    expect(racket[0]).toContain("2:10:00");
+    expect(racket[0]).toContain("Long Padel");
+    const gym = await longest("strengthTraining");
+    expect(gym).toHaveLength(1);
+    expect(gym[0]).toContain("1:20:00");
+    expect(gym[0]).toContain("Strength A");
+    expect(errors).toEqual([]);
+  });
+
+  it("shows the set with the most reps as the heaviest set when weights are equal", async () => {
+    expect(
+      await heaviestOf([
+        { reps: 3, kg: 100 },
+        { reps: 6, kg: 100 },
+      ]),
+    ).toContain("× 6");
+    expect(
+      await heaviestOf([
+        { reps: 6, kg: 100 },
+        { reps: 3, kg: 100 },
+      ]),
+    ).toContain("× 6");
+    expect(
+      await heaviestOf([
+        { reps: 6, kg: 100 },
+        { reps: 2, kg: 110 },
+      ]),
+    ).toContain("× 2");
+  });
+
+  it("keeps the first set seen when weight and reps are equal", async () => {
+    const text = await heaviestOf([{ reps: 5, kg: 100 }], [{ reps: 5, kg: 100 }]);
+    expect(text).toContain("Back Squat");
+    expect(text).not.toContain("Deadlift");
   });
 
   it("takes the time when a session has distance 0, and shows no record without both", async () => {

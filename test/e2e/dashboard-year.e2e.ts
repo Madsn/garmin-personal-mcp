@@ -1551,6 +1551,50 @@ describe("HRV and resting HR by month", () => {
     expect(errors).toEqual([]);
   });
 
+  it("keeps the month without a value between two months that have one, and drops the ends", async () => {
+    const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"].map((m) =>
+      month(m, 28, 10, 90, 1000),
+    );
+    const { page, errors } = await openYear({
+      ...YEAR,
+      months,
+      hrv: [
+        { month: "2026-02", mean: 58, nights: 28 },
+        { month: "2026-04", mean: 60, nights: 30 },
+      ],
+      rhr: undefined,
+    });
+    expect(await rows(page, "yearRecovery")).toEqual([
+      ["Feb 2026", "58", "28", "n/a", "n/a"],
+      ["Mar 2026", "n/a", "n/a", "n/a", "n/a"],
+      ["Apr 2026", "60", "30", "n/a", "n/a"],
+    ]);
+    const drawn = await charts(page, "yearRecovery");
+    expect(drawn.map((c) => c.labels)).toEqual([["Feb 2026", "Mar 2026", "Apr 2026"]]);
+    expect((await chartDataset(page, "yearRecovery", "Nightly HRV")).data).toEqual([58, null, 60]);
+    expect(errors).toEqual([]);
+  });
+
+  it("keeps one row for the one month with a value", async () => {
+    const months = ["2026-01", "2026-02", "2026-03"].map((m) => month(m, 28, 10, 90, 1000));
+    const { page, errors } = await openYear({
+      ...YEAR,
+      months,
+      hrv: [{ month: "2026-02", mean: 58, nights: 28 }],
+      rhr: undefined,
+    });
+    expect(await rows(page, "yearRecovery")).toEqual([["Feb 2026", "58", "28", "n/a", "n/a"]]);
+    expect(await page.$("[data-id=yearRecovery] canvas")).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it("shows no row when the lists of the recap are empty", async () => {
+    const { page, errors } = await openYear({ ...YEAR, hrv: [], rhr: [] });
+    expect(await rows(page, "yearRecovery")).toEqual([]);
+    expect(await page.$("[data-id=yearRecovery] canvas")).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
   it("says that the recap has no HRV and no resting HR", async () => {
     const { page, errors } = await openYear({ ...YEAR, hrv: undefined, rhr: undefined });
     expect(await text(page, "yearRecovery")).toBe("The recap has no HRV and no resting HR.");

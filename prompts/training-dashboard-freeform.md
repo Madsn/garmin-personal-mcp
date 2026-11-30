@@ -192,8 +192,9 @@ indoor. All other keys are outdoor.
   Forearms = Forearm; Quads; Hamstrings; Glutes; Calves; Abs = Abs, Obliques; Hips = Hips,
   Abductors, Adductors; Other = no muscle data. For each group, the completed sets per week: a set
   counts 1 for each primary muscle group and 0.5 for each secondary one. Compare the average
-  weekly sets of each group with the usual range of 10-20 sets/week. Give the push:pull ratio:
-  Chest, Shoulders and Triceps against Back and Biceps. The rest between sets for each exercise
+  weekly sets of each group with the usual range of 10-20 sets/week; leave out the week in
+  progress, unless it is the only one. Give the push:pull ratio: Chest, Shoulders and Triceps
+  against Back and Biceps. The rest between sets for each exercise
   (median `restSec`). The weight of each set as a % of the best estimated 1RM of that exercise.
 - **Walk / Hike**: daily steps against the step goal, and floors climbed (`recovery`, last 14
   days). For hikes, vertical metres per hour (ascent / hours).

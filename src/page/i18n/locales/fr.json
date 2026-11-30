@@ -457,7 +457,7 @@
   "mb.pushPull": "Séries poussée : tirage",
   "mb.avg": "Moyenne de séries par semaine",
   "mb.perWeek": "séries par semaine",
-  "mb.note": "Une série compte 1 pour chaque groupe musculaire principal et 0,5 pour chaque groupe secondaire. Plage habituelle : 10-20 séries par semaine (jaune en dessous, rouge au-dessus).",
+  "mb.note": "Une série compte 1 pour chaque groupe musculaire principal et 0,5 pour chaque groupe secondaire. Plage habituelle : 10-20 séries par semaine (jaune en dessous, rouge au-dessus). La semaine en cours ne compte pas, sauf si elle est la seule.",
   "w.exercises": "Exercices",
   "ex.groups": "Groupes musculaires",
   "ex.search": "Rechercher des exercices",

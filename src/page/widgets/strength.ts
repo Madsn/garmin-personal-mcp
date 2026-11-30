@@ -89,10 +89,10 @@ register({
     const { t, fmt, calc } = ctx;
     if (oneSession(el, ctx) || noCompleteWeek(el, ctx)) return;
     const sets = calc.muscleSets(ctx.activities, ctx.weeks);
-    const groups = calc.MUSCLE_GROUPS.filter((g) => sets[g]);
-    // the mean of the weeks with every session's sets
-    const weeks = ctx.weeks.length - calc.missingSets(ctx.activities, ctx.weeks).weeks.size;
-    const avg = groups.map((g) => sum(sets[g]!) / weeks);
+    // the mean of the whole weeks with every session's sets, without the week in progress
+    const averages = calc.muscleAverages(ctx.activities, ctx.weeks, ctx.data.end);
+    const groups = calc.MUSCLE_GROUPS.filter((g) => averages[g] !== undefined);
+    const avg = groups.map((g) => averages[g]!);
     const ratio = calc.pushPull(sets);
     append(el, kpiRow(kpi(t("mb.pushPull"), ratio === null ? fmt.na : `${fmt.num(ratio, 2)} : 1`)));
     ctx.chart(

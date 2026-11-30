@@ -457,7 +457,7 @@
   "mb.pushPull": "Push : pull sets",
   "mb.avg": "Average sets per week",
   "mb.perWeek": "sets per week",
-  "mb.note": "A set counts 1 for each primary muscle group and 0.5 for each secondary one. Usual range: 10-20 sets per week (yellow below, red above).",
+  "mb.note": "A set counts 1 for each primary muscle group and 0.5 for each secondary one. Usual range: 10-20 sets per week (yellow below, red above). The week in progress does not count, unless it is the only one.",
   "w.exercises": "Exercises",
   "ex.groups": "Muscle groups",
   "ex.search": "Search exercises",

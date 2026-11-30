@@ -264,12 +264,16 @@ register({
     }
     for (const g of groupsIn(ctx.activities)) {
       const rows = of(ctx.activities, g);
-      const far = longestBy(rows, (a) => num(a.km) ?? 0);
-      const long = far ?? longestBy(rows, (a) => calc.seconds(a.duration));
+      // a watch counts the steps on a court or in a gym as distance: these sports go by time
+      const far =
+        g === "strengthTraining" || g === "racket"
+          ? undefined
+          : longestBy(rows, (a) => num(a.km) ?? 0);
+      const long = far ?? longestBy(rows, calc.sessionSeconds);
       if (!long) continue;
       const value = far
         ? fmt.dist(far.km, g === "swimming" ? 2 : undefined)
-        : fmt.hms(calc.seconds(long.duration));
+        : fmt.hms(calc.sessionSeconds(long));
       badges.push(badge(t("rec.longest", { sport: typeName(t, g) }), value, long));
       const slot = FIRST_SESSIONS.get(g);
       if (slot) top[slot] = badges.at(-1);
@@ -283,7 +287,8 @@ register({
         | undefined) ?? []) {
         for (const s of e.sets) {
           if (!(s.reps > 0 && s.kg > 0)) continue;
-          if (!heaviest || s.kg > heaviest.kg)
+          // the same weight: the most reps
+          if (!heaviest || s.kg > heaviest.kg || (s.kg === heaviest.kg && s.reps > heaviest.reps))
             heaviest = { kg: s.kg, reps: s.reps, name: e.exercise, a };
           const v = calc.epley(s.kg, s.reps);
           if (v !== undefined && v > (best1rm.get(e.exercise)?.v ?? 0))

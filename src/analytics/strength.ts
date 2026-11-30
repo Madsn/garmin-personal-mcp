@@ -1,6 +1,6 @@
 import { addDays } from "../dates";
 import type { Activity } from "./calc";
-import { dayOf, weekIndex } from "./calc";
+import { dayOf, mondayOf, weekIndex } from "./calc";
 import { epley, MIN_SESSIONS, mean } from "./metrics";
 
 /** Strength sets, muscle groups and the statistics of each exercise. Pure functions. */
@@ -150,6 +150,36 @@ export function muscleSets(
   return leaveOut(out, acts, weeks);
 }
 
+/**
+ * The average weekly sets of each muscle group that has sets. The week in progress (the data does not
+ * end on a Sunday) is left out of the sum and the divisor when another week counts; a week that holds
+ * a session without sets never counts. Without a counted week the averages are 0.
+ */
+export function muscleAverages(
+  acts: Activity[],
+  weeks: string[],
+  end: string,
+): Partial<Record<MuscleGroup, number>> {
+  const sets = muscleSets(acts, weeks);
+  const gaps = missingSets(acts, weeks).weeks;
+  const open =
+    new Date(`${end}T00:00:00Z`).getUTCDay() !== 0 && weeks.at(-1) === mondayOf(end)
+      ? weeks.length - 1
+      : -1;
+  const whole = weeks.map((_, i) => i).filter((i) => !gaps.has(i));
+  // the week in progress counts only when it is the only one
+  const counted = whole.length > 1 ? whole.filter((i) => i !== open) : whole;
+  // a counted week is never null in `sets`: muscleSets nulls the weeks of `gaps` only
+  const out: Partial<Record<MuscleGroup, number>> = {};
+  for (const g of MUSCLE_GROUPS) {
+    const v = sets[g];
+    if (v)
+      out[g] =
+        counted.length === 0 ? 0 : counted.reduce((s, i) => s + Number(v[i]), 0) / counted.length;
+  }
+  return out;
+}
+
 /** Push sets (chest, shoulders, triceps) over pull sets (back, biceps); null without pull sets. */
 export function pushPull(sets: Partial<Record<string, (number | null)[]>>): number | null {
   const sum = (gs: string[]) =>
@@ -237,7 +267,12 @@ export function exerciseStats(acts: Activity[]): ExerciseStats[] {
     }
   }
   return [...byName.entries()].map(([name, { e, sessions }]) => {
-    sessions.sort((x, y) => (x.date < y.date ? -1 : 1));
+    // by start, so two sessions of one day keep their order of time; equal starts keep theirs
+    sessions.sort((x, y) => {
+      const a = String(x.activity.start);
+      const b = String(y.activity.start);
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
     const sets = sessions.flatMap((s) => s.sets.filter(completed));
     const kind = sessions.some((s) => s.top) ? "weight" : sets.every(timed) ? "time" : "reps";
     const measure = (s: ExerciseSession) =>

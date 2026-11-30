@@ -457,7 +457,7 @@
   "mb.pushPull": "Serie di spinta : tirata",
   "mb.avg": "Media di serie a settimana",
   "mb.perWeek": "serie a settimana",
-  "mb.note": "Una serie conta 1 per ogni gruppo muscolare primario e 0,5 per ogni gruppo secondario. Intervallo usuale: 10-20 serie a settimana (giallo sotto, rosso sopra).",
+  "mb.note": "Una serie conta 1 per ogni gruppo muscolare primario e 0,5 per ogni gruppo secondario. Intervallo usuale: 10-20 serie a settimana (giallo sotto, rosso sopra). La settimana in corso non conta, a meno che non sia l'unica.",
   "w.exercises": "Esercizi",
   "ex.groups": "Gruppi muscolari",
   "ex.search": "Cerca esercizi",

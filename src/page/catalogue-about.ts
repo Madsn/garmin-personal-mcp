@@ -10,7 +10,7 @@ export const ABOUT: Record<string, string> = {
   periodComparison:
     "Sessions, distance, time and load of the window against the same number of days right before it, per type and in total.",
   records:
-    "The longest session of each sport (by distance, else by time) and the heaviest set. On the all board also best efforts and the best estimated 1RM of each exercise: 4 first, the others under Show all.",
+    "The longest session of each sport (by distance, else by time; by time for strength and racket sports) and the heaviest set (the most reps when weights are equal). On the all board also best efforts and the best estimated 1RM of each exercise: 4 first, the others under Show all.",
   weeklyVolume:
     "Time, distance, sessions or load of each week, stacked by type, with a 4-week average line.",
   intensityMinutes:
@@ -59,7 +59,8 @@ export const ABOUT: Record<string, string> = {
   workoutTrend:
     "The same workout (runs with the same name, without the place that Garmin puts before it) across weeks: pace, HR, efficiency, running form and the laps on the planned target, up to 3 workouts side by side; intervals by their work laps. Only on a page with the workout comparison (setting workouts).",
   setsPerCategory: "Completed sets of each movement category each week.",
-  muscleBalance: "Average weekly sets of each muscle group against 10-20, and the push:pull ratio.",
+  muscleBalance:
+    "Average weekly sets of each muscle group against 10-20, without the week in progress, and the push:pull ratio.",
   planAdherence:
     "The planned exercises hit and missed each week, from the plan that the watch ran, and the exercises missed most with the reason. Only the sessions you did: a skipped planned session leaves no file and is not counted.",
   exercises:

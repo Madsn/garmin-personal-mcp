@@ -81,7 +81,9 @@ export function monotony(daily: number[]) {
   const weekLoad = daily.reduce((s, v) => s + v, 0);
   const m = mean(daily);
   const s = sd(daily);
-  const value = m !== null && s !== null && s > 0 ? m / s : null;
+  // equal loads such as 33.3 leave a deviation of rounding noise: it counts only over 1e-9 of the mean
+  // (a mean of 0 has a deviation of 0, so `0 > 0` stays false)
+  const value = m !== null && s !== null && s > 1e-9 * m ? m / s : null;
   return { weekLoad, monotony: value, strain: value === null ? null : weekLoad * value };
 }
 

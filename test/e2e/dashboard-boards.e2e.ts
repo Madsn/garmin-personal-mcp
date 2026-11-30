@@ -71,6 +71,11 @@ const loadSafety = async (rides: object[]) => {
   };
 };
 
+/** An estimated load: no Garmin load, an average heart rate. */
+const HR = { avgHR: 130 };
+/** The notes of the Load safety widget. */
+const notes = (page: Page) =>
+  page.$$eval("[data-id=loadSafety] .note", (n) => n.map((x) => x.textContent));
 const nulls = (n: number) => Array.from({ length: n }, () => null);
 const round = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
 /** One ride a day from `from`, with each of `values` as its load. */
@@ -682,6 +687,94 @@ describe("overview widgets", () => {
       const { bars, ramp } = await loadSafety([bikeRide("2026-10-13", { trainingLoad: 40 })]);
       expect(bars).toEqual([0, 0, 40, 0, 0]);
       expect(ramp).toEqual([null, null, null, -100, null]);
+    });
+  });
+
+  describe("Load safety in a window that starts after the days it needs", () => {
+    // a ride a day from Monday 16 November 2026 to Wednesday 25 (data.end), 100 the week before
+    const LOADS = [60, 90, 50, 80, 55, 120, 0, 70, 60, 90];
+    const rides = () => [
+      bikeRide("2026-11-10", { trainingLoad: 100 }),
+      // 22 November is a rest day
+      ...dailyRides("2026-11-16", LOADS).filter((r) => !r.start.startsWith("2026-11-22")),
+    ];
+    const WEEK = { start: "2026-11-02", end: "2026-11-25" };
+    const ESTIMATED = "Some loads are estimates: the activity has no Garmin load.";
+    const show = async (activities: object[], hash: string) =>
+      open(browser, pageFile({ data: { ...data, ...WEEK, v: DASHBOARD_VERSION, activities } }), {
+        hash,
+      });
+    const WEEKS = "#all@2026-11-02_2026-11-23";
+
+    it("shows the numbers of the last 7 days in a window of one week, as the digest does", async () => {
+      const acts = rides();
+      const full = await show(acts, WEEKS);
+      const short = await show(acts, "#all@2026-11-23_2026-11-23");
+      // the same 7 days (19 to 25 November): the tiles are the same in each window
+      const shown = {
+        "Load · last 7 days": ["475", null],
+        "Monotony · 7 days": ["1.98", null],
+        "Strain · 7 days": ["942", null],
+      };
+      expect(await kpiTexts(full.page, "loadSafety")).toMatchObject(shown);
+      expect(await kpiTexts(short.page, "loadSafety")).toMatchObject(shown);
+      // and the digest of the same data
+      const { load } = digest({ ...data, ...WEEK, activities: acts, previousActivities: [] });
+      expect(load).toMatchObject({ last7Days: 475, monotony: 1.98, strain: 942.2 });
+      expect([...full.errors, ...short.errors]).toEqual([]);
+    });
+
+    it("counts the activities before the window in the 7 days and gives the first week its ramp", async () => {
+      const { page, errors } = await show(rides(), "#all@2026-11-16_2026-11-23");
+      const get = async (label: string) =>
+        ((await chartDataset(page, "loadSafety", label)).data as (number | null)[]).map(round);
+      // 100 the week of 9 November, 455 the week of 16; the week of 23 is in progress
+      expect(await get("Weekly load")).toEqual([455, 220]);
+      expect(await get("Change vs week before (%)")).toEqual([355, null]);
+      expect((await kpiTexts(page, "loadSafety"))["Weeks above +10%"][0]).toBe("1");
+      expect(errors).toEqual([]);
+    });
+
+    it("keeps the numbers of today when a name limits the board", async () => {
+      // the tiles count every name of the window, as before
+      const run = {
+        ...bikeRide("2026-11-24", { trainingLoad: 40 }),
+        type: "running",
+        sport: "running",
+        name: "Easy",
+      };
+      const { page, errors } = await show([...rides(), run], "#all@2026-11-16_2026-11-23~Easy");
+      expect((await kpiTexts(page, "loadSafety"))["Load · last 7 days"]).toEqual(["515", null]);
+      expect(errors).toEqual([]);
+    });
+
+    it("notes estimated loads only when one counts in the window or in the 7 days", async () => {
+      const window = "#all@2026-11-16_2026-11-23";
+      // before the window and before its last 7 days: no note
+      expect(
+        await notes((await show([...rides(), bikeRide("2026-11-05", HR)], window)).page),
+      ).not.toContain(ESTIMATED);
+      // an activity without a date counts nowhere
+      const undated = { ...bikeRide("2026-11-17", HR), start: undefined };
+      const noDate = await show([...rides(), undated], window);
+      expect(await notes(noDate.page)).not.toContain(ESTIMATED);
+      expect(noDate.errors).toEqual([]);
+      // after the end of the window (the window ends on 22 November): no note
+      expect(
+        await notes(
+          (await show([...rides(), bikeRide("2026-11-24", HR)], "#all@2026-11-09_2026-11-16")).page,
+        ),
+      ).not.toContain(ESTIMATED);
+      // in the window
+      expect(
+        await notes((await show([...rides(), bikeRide("2026-11-17", HR)], window)).page),
+      ).toContain(ESTIMATED);
+      // before the window, in the last 7 days of a one-week window
+      expect(
+        await notes(
+          (await show([...rides(), bikeRide("2026-11-20", HR)], "#all@2026-11-23_2026-11-23")).page,
+        ),
+      ).toContain(ESTIMATED);
     });
   });
 

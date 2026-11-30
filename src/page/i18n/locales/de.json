@@ -457,7 +457,7 @@
   "mb.pushPull": "Druck- : Zugsätze",
   "mb.avg": "Ø Sätze pro Woche",
   "mb.perWeek": "Sätze pro Woche",
-  "mb.note": "Ein Satz zählt 1 für jede primäre Muskelgruppe und 0,5 für jede sekundäre. Üblicher Bereich: 10-20 Sätze pro Woche (gelb darunter, rot darüber).",
+  "mb.note": "Ein Satz zählt 1 für jede primäre Muskelgruppe und 0,5 für jede sekundäre. Üblicher Bereich: 10-20 Sätze pro Woche (gelb darunter, rot darüber). Die laufende Woche zählt nicht, außer sie ist die einzige.",
   "w.exercises": "Übungen",
   "ex.groups": "Muskelgruppen",
   "ex.search": "Übungen suchen",

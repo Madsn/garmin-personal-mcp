@@ -5,6 +5,7 @@ import {
   exerciseStats,
   median,
   missingSets,
+  muscleAverages,
   muscleGroup,
   muscleSets,
   planAdherence,
@@ -129,6 +130,78 @@ describe("muscle groups", () => {
   });
 });
 
+const same = (name: string) => ({
+  start: "2026-10-20 07:00:00",
+  name,
+  exercises: [{ exercise: "Row", sets: [{ reps: 5, kg: 50 }] }],
+});
+
+const at = (time: string, kg: number) => ({
+  id: kg,
+  start: `2026-10-20 ${time}`,
+  name: `S${kg}`,
+  exercises: [{ exercise: "Row", sets: [{ reps: 5, kg }] }],
+});
+
+const session = (day: string, reps: number[]) => ({
+  id: Number(day.replaceAll("-", "")),
+  type: "strength_training",
+  start: `${day} 18:00:00`,
+  exercises: [squat(reps.map((r) => ({ reps: r, kg: 60 })))],
+});
+
+const order = (names: string[]) =>
+  exerciseStats(names.map(same))[0]!.sessions.map((s) => s.workout);
+
+describe("muscle averages", () => {
+  const weeks = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"];
+  // 4 sets in each of the first 3 weeks, 2 in the week of 26 Oct
+  const full = [
+    session("2026-10-06", [8, 8, 8, 8]),
+    session("2026-10-13", [8, 8, 8, 8]),
+    session("2026-10-20", [8, 8, 8, 8]),
+    session("2026-10-27", [8, 8]),
+  ];
+  const wednesday = "2026-10-28";
+
+  it("leaves the week in progress out of the sum and the divisor", () => {
+    const avg = muscleAverages(full, weeks, wednesday);
+    expect(avg.quads).toBe(4);
+    // a secondary group takes half a set of each set
+    expect(avg.glutes).toBe(2);
+  });
+
+  it("counts the last week when the data ends on its Sunday", () => {
+    expect(muscleAverages(full, weeks, "2026-11-01").quads).toBe(3.5);
+  });
+
+  it("counts the week in progress when it is the only week", () => {
+    expect(muscleAverages([full[3]!], [weeks[3]!], wednesday).quads).toBe(2);
+  });
+
+  it("counts the week in progress when each other week holds a session without sets", () => {
+    const noSets = { id: 1, type: "strength_training", start: "2026-10-14 18:00:00" };
+    const two = [weeks[1]!, weeks[3]!];
+    expect(muscleAverages([noSets, full[1]!, full[3]!], two, wednesday).quads).toBe(2);
+  });
+
+  it("leaves a week with a session without sets out with the week in progress", () => {
+    const noSets = { id: 1, type: "strength_training", start: "2026-10-14 18:00:00" };
+    expect(muscleAverages([noSets, ...full], weeks, wednesday).quads).toBe(4);
+  });
+
+  it("counts a week in progress that the weeks do not reach as a whole week", () => {
+    expect(muscleAverages(full, weeks, "2026-11-04").quads).toBe(3.5);
+  });
+
+  it("gives 0, not NaN, when no week counts", () => {
+    const noSets = { id: 1, type: "strength_training", start: "2026-10-14 18:00:00" };
+    // the one week holds a session without sets: no week counts
+    expect(muscleAverages([noSets, full[1]!], [weeks[1]!], wednesday).quads).toBe(0);
+    expect(muscleAverages([], [], wednesday)).toEqual({});
+  });
+});
+
 describe("categories", () => {
   it("counts completed sets of each movement category per week", () => {
     expect(setsByCategory(acts, ["2026-10-12", "2026-10-19"])).toEqual({
@@ -196,6 +269,24 @@ describe("sessions that count nowhere", () => {
   it("counts only the completed sets of the sessions inside the weeks", () => {
     expect(muscleSets([early, undone, ...acts], weeks)).toEqual(muscleSets(acts, weeks));
     expect(setsByCategory([early, undone, ...acts], weeks)).toEqual(setsByCategory(acts, weeks));
+  });
+
+  it("orders the sessions of one day by their start, whatever the order given", () => {
+    const morning = at("07:00:00", 50);
+    const evening = at("19:00:00", 60);
+    for (const given of [
+      [morning, evening],
+      [evening, morning],
+    ]) {
+      const [row] = exerciseStats(given);
+      expect(row!.sessions.map((s) => s.workout)).toEqual(["S50", "S60"]);
+    }
+  });
+
+  it("keeps the given order of sessions with the same start", () => {
+    expect(order(["A", "B"])).toEqual(["A", "B"]);
+    expect(order(["B", "A"])).toEqual(["B", "A"]);
+    expect(order(["C", "A", "B", "D"])).toEqual(["C", "A", "B", "D"]);
   });
 
   it("leaves a session without a date out of the exercise stats", () => {

@@ -195,6 +195,13 @@ describe("prompts", () => {
     expect(flat).not.toContain("sending the data anywhere");
   });
 
+  it("leaves the week in progress out of the average weekly sets in the freeform layout", async () => {
+    const flat = (await render("training-dashboard", { layout: "freeform" })).replace(/\s+/g, " ");
+    expect(flat).toContain(
+      "Compare the average weekly sets of each group with the usual range of 10-20 sets/week; leave out the week in progress, unless it is the only one.",
+    );
+  });
+
   it("pins the hash of the Chart.js file that the dev dependency has", async () => {
     const text = await render("training-dashboard", { layout: "freeform" });
     const m = text.match(/Chart\.js\/(\d+\.\d+\.\d+)\/([\w.]+)" integrity="sha512-([^"]+)"/);

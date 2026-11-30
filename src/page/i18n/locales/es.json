@@ -457,7 +457,7 @@
   "mb.pushPull": "Series de empuje : tirón",
   "mb.avg": "Media de series por semana",
   "mb.perWeek": "series por semana",
-  "mb.note": "Una serie cuenta 1 por cada grupo muscular principal y 0,5 por cada secundario. Rango habitual: 10-20 series por semana (amarillo por debajo, rojo por encima).",
+  "mb.note": "Una serie cuenta 1 por cada grupo muscular principal y 0,5 por cada secundario. Rango habitual: 10-20 series por semana (amarillo por debajo, rojo por encima). La semana en curso no cuenta, salvo que sea la única.",
   "w.exercises": "Ejercicios",
   "ex.groups": "Grupos musculares",
   "ex.search": "Buscar ejercicios",

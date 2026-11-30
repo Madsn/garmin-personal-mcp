@@ -181,6 +181,24 @@ describe("load", () => {
     expect(v.monotony).toBeCloseTo(34.2857 / 29.6923, 3);
     expect(v.strain).toBeCloseTo(240 * v.monotony!, 6);
   });
+
+  it.each([33.3, 0.1, 47.7, 1e6 + 0.3])("gives no monotony to 7 equal loads of %d", (load) => {
+    const m = monotony(Array<number>(7).fill(load));
+    expect(m.weekLoad).toBeCloseTo(7 * load, 6);
+    expect(m.monotony).toBeNull();
+    expect(m.strain).toBeNull();
+  });
+
+  it("gives no monotony to 7 loads of 0", () => {
+    expect(monotony([0, 0, 0, 0, 0, 0, 0])).toEqual({ weekLoad: 0, monotony: null, strain: null });
+  });
+
+  it("gives a monotony to a tiny but real spread", () => {
+    const daily = [100, 100, 100, 100, 100, 100, 100.5];
+    const avg = daily.reduce((s, v) => s + v, 0) / 7;
+    const dev = Math.sqrt(daily.reduce((s, v) => s + (v - avg) ** 2, 0) / 7);
+    expect(monotony(daily).monotony).toBeCloseTo(avg / dev, 6);
+  });
 });
 
 /** The Mondays of the load safety fixture: 2026-10-05 to 2026-10-26. */

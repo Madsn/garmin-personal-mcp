@@ -457,7 +457,7 @@
   "mb.pushPull": "Séries de empurrar : puxar",
   "mb.avg": "Média de séries por semana",
   "mb.perWeek": "séries por semana",
-  "mb.note": "Uma série conta 1 para cada grupo muscular primário e 0,5 para cada secundário. Faixa usual: 10-20 séries por semana (amarelo abaixo, vermelho acima).",
+  "mb.note": "Uma série conta 1 para cada grupo muscular primário e 0,5 para cada secundário. Faixa usual: 10-20 séries por semana (amarelo abaixo, vermelho acima). A semana em andamento não conta, a menos que seja a única.",
   "w.exercises": "Exercícios",
   "ex.groups": "Grupos musculares",
   "ex.search": "Pesquisar exercícios",
