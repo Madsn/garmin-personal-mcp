@@ -112,6 +112,12 @@ A widget without its data shows "n/a". **Never invent, interpolate or estimate m
 
 ## 2. Compute
 
+First leave out each session that no one did, in both periods: a run slower than 20:00/km, or any
+session over 12 hours at under 1 km/h. A strength or racket session counts its `elapsed` time. A
+session whose moving time has a Garmin `trainingLoad` above 0 stays. Above each activity tab (not
+Recovery or Year), name the sessions left out in that window (date, name, distance, time), so that
+the user can correct or delete them in Garmin Connect.
+
 Group every activity into one type by its `sport` field, the sport name of the Garmin FIT SDK.
 Two Garmin `type` keys are exceptions: their sport does not fit their type.
 

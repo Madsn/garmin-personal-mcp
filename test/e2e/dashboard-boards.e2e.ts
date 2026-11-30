@@ -1083,6 +1083,13 @@ describe("type boards", () => {
     expect(await page.textContent("[data-id=racePredictor]")).toContain("Estimate (Riegel)");
     // a small multiple for each running form metric in the data
     expect(await page.$$eval("[data-id=runningForm] .multiple", (m) => m.length)).toBe(7);
+    // a full-width tile fills its first row with 4 charts; the others wait behind Show all
+    expect(
+      await page.$$eval(
+        "[data-id=runningForm] .multiple",
+        (m) => m.filter((x) => !(x as HTMLElement).hidden).length,
+      ),
+    ).toBe(4);
     // the efficiency of the aerobic runs, last 4 weeks against the first 4
     expect(await page.textContent("[data-id=aerobicFitness] .kpi-label")).toBe(
       "Aerobic-run efficiency · last 4 weeks",
@@ -1443,12 +1450,18 @@ describe("type boards", () => {
   });
 
   it("names the training effects with the catalogue texts", async () => {
-    // a label that the catalogues do not know keeps Garmin's words
+    // lactate threshold and speed have texts; a label that the catalogues do not know keeps Garmin's words
+    const label: Record<string, string> = {
+      "2026-10-24": "lactate_threshold",
+      "2026-10-20": "speed",
+      "2026-10-13": "new_garmin_label",
+    };
     const unknown = {
       ...data,
-      activities: data.activities.map((a: Record<string, unknown>) =>
-        String(a.start).startsWith("2026-10-24") ? { ...a, teLabel: "lactate_threshold" } : a,
-      ),
+      activities: data.activities.map((a: Record<string, unknown>) => {
+        const day = String(a.start).slice(0, 10);
+        return a.type === "running" && label[day] ? { ...a, teLabel: label[day] } : a;
+      }),
       v: DASHBOARD_VERSION,
       notes: [],
     };
@@ -1456,9 +1469,11 @@ describe("type boards", () => {
     expect((await barLabels(en.page, "trainingEffect")).toSorted()).toEqual([
       "Aerobic base",
       "Anaerobic capacity",
+      "Lactate threshold",
+      "Speed",
       "Tempo",
       "VO2 max",
-      "lactate threshold",
+      "new garmin label",
     ]);
     const italian = await open(
       browser,
@@ -1468,11 +1483,90 @@ describe("type boards", () => {
     expect((await barLabels(italian.page, "trainingEffect")).toSorted()).toEqual([
       "Base aerobica",
       "Capacità anaerobica",
+      "Soglia del lattato",
       "Tempo",
       "VO2 max",
-      "lactate threshold",
+      "Velocità",
+      "new garmin label",
     ]);
     expect([...en.errors, ...italian.errors]).toEqual([]);
+  });
+
+  it("leaves a run of 50 hours out of the charts and names it above the board", async () => {
+    const runs = data.activities.filter((a: Record<string, unknown>) => a.type === "running");
+    const bad = runs.at(-1) as Record<string, unknown>;
+    // a vertical-km race is as slow, but its moving time has a Garmin load: it stays
+    const climb = runs.at(-2) as Record<string, unknown>;
+    const day = String(bad.start).slice(0, 10);
+    const left = {
+      ...data,
+      activities: data.activities.map((a: Record<string, unknown>) =>
+        a === bad
+          ? {
+              ...a,
+              name: "Forgot to stop",
+              km: 8.15,
+              duration: "49:40:00",
+              trainingLoad: undefined,
+            }
+          : a === climb
+            ? { ...a, name: "Vertical K", km: 2, duration: "50:00", trainingLoad: 180 }
+            : a,
+      ),
+      v: DASHBOARD_VERSION,
+      notes: [],
+    };
+    const { page, errors } = await open(browser, pageFile({ data: left }), { hash: "#running" });
+    const banner = "[role=region][aria-label='Sessions left out']";
+    expect(await page.$$eval(`${banner} li`, (l) => l.map((x) => x.textContent))).toEqual([
+      `${new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))} · Forgot to stop · 8.15 km · 49:40:00`,
+    ]);
+    // the activity list and the run count no longer have it
+    expect(await page.textContent("[data-id=activities]")).not.toContain("Forgot to stop");
+    expect(await page.textContent("[data-id=activities]")).toContain(String(runs[0].name));
+    expect(await page.textContent("[data-id=activities]")).toContain("Vertical K");
+    expect(await page.textContent("#tab-running .count")).toBe(String(runs.length - 1));
+    // a board of another type has no note
+    await page.evaluate(() => (location.hash = "#strengthTraining"));
+    await page.waitForSelector("[data-id=setsPerCategory]");
+    expect(await page.$(banner)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it("keeps the week labels flat and leaves the empty parts of a stacked bar out of its tip", async () => {
+    const { page, errors } = await open(browser, pageFile(), {
+      viewport: { width: 700, height: 900 },
+    });
+    const result = await page.evaluate(() => {
+      const charts = Object.values(window.Chart!.instances).filter((c) => c.canvas.offsetParent);
+      const rotated = charts
+        .filter((c) => c.scales.x?.type === "category")
+        .filter((c) => c.scales.x.labelRotation !== 0)
+        .map((c) => c.canvas.closest(".tile")!.getAttribute("data-id"));
+      // a week of the stacked weekly volume where one sport has 0 and another has more
+      const c = charts.find((x) => x.canvas.closest("[data-widget=weeklyVolume]"))!;
+      const bars = c.data.datasets.flatMap((d, n) =>
+        c.getDatasetMeta(n).type === "bar" ? [n] : [],
+      );
+      const week = c.data.labels!.findIndex(
+        (_, i) =>
+          bars.some((n) => c.data.datasets[n].data[i] === 0) &&
+          bars.some((n) => Number(c.data.datasets[n].data[i]) > 0),
+      );
+      const active = bars.map((datasetIndex) => ({ datasetIndex, index: week }));
+      c.tooltip!.setActiveElements(active, { x: 0, y: 0 });
+      c.update();
+      return {
+        rotated,
+        week,
+        raws: c.tooltip!.dataPoints.filter((p) => bars.includes(p.datasetIndex)).map((p) => p.raw),
+      };
+    });
+    expect(result.rotated).toEqual([]);
+    expect(result.week).toBeGreaterThanOrEqual(0);
+    expect(result.raws.length).toBeGreaterThan(0);
+    expect(result.raws).not.toContain(0);
+    expect(errors).toEqual([]);
   });
 
   describe("Garmin word", () => {
@@ -1742,7 +1836,8 @@ describe("type boards", () => {
     const activities = [
       make(4, "Short Loop", 15),
       make(3, "Long Loop", 15.5),
-      make(2, "Park Race", 5, true),
+      // a time that fits 5 km: the page leaves out a run slower than 20:00/km
+      { ...make(2, "Park Race", 5, true), duration: "24:30" },
     ];
     const { page, errors } = await open(
       browser,

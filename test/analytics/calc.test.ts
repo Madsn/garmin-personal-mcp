@@ -13,6 +13,7 @@ import {
   mondayOf,
   named,
   seconds,
+  implausible,
   sessionSeconds,
   sportOf,
   tabsFor,
@@ -126,6 +127,55 @@ describe("time", () => {
       {},
     ];
     expect(activitiesIn(acts, "2026-10-05", "2026-10-12")).toEqual([acts[1], acts[2]]);
+  });
+});
+
+describe("implausible", () => {
+  const run = { type: "running", sport: "running" };
+  const walk = { type: "walking", sport: "walking" };
+
+  it("flags a run slower than 20:00/km", () => {
+    expect(implausible({ ...run, km: 8.15, duration: "49:40:00" })).toBe(true);
+    expect(implausible({ ...run, km: 3, duration: "1:00:01" })).toBe(true);
+    expect(implausible({ ...run, km: 3, duration: "1:00:00" })).toBe(false);
+    // a 100-mile race of 30 hours is slow, not wrong
+    expect(implausible({ ...run, km: 161, duration: "30:00:00" })).toBe(false);
+  });
+
+  it.each([
+    ["12 h at under 1 km/h", "12:00:00", 1, false],
+    ["1 second over 12 h at under 1 km/h", "12:00:01", 1, true],
+    ["13 h at 1 km/h", "13:00:00", 13, false],
+    ["13 h at just under 1 km/h", "13:00:00", 12.99, true],
+    ["13 h and 1 second with 13 km", "13:00:01", 13, true],
+    ["a 30 h hike of 120 km", "30:00:00", 120, false],
+    ["an hour without km", "1:00:00", undefined, false],
+    ["a short walk at under 1 km/h", "1:00:00", 0.5, false],
+    ["a long session without km", "14:00:00", undefined, true],
+    ["a session of 8 km without a time", undefined, 8, false],
+    ["a long session of 0 km", "14:00:00", 0, true],
+    ["a long session with a negative km", "14:00:00", -1, true],
+    ["a long session with a km that is no number", "14:00:00", Number.NaN, true],
+    ["a time with no end", `${"9".repeat(400)}:00`, undefined, false],
+  ])("flags a walk of %s: %s", (_name, duration, km, out) => {
+    expect(implausible({ ...walk, duration, km })).toBe(out);
+  });
+
+  it("keeps a session whose moving time has a Garmin load: a steep climb, a long hike", () => {
+    // a vertical-km race: 2 km in 50 minutes
+    expect(implausible({ ...run, km: 2, duration: "50:00", trainingLoad: 180 })).toBe(false);
+    expect(implausible({ ...walk, km: 6, duration: "36:00:00", trainingLoad: 300 })).toBe(false);
+    // a load of 0 is no load
+    expect(implausible({ ...run, km: 2, duration: "50:00", trainingLoad: 0 })).toBe(true);
+  });
+
+  it("reads the elapsed time of a strength or racket session, which a load does not save", () => {
+    const left = { duration: "20:00", elapsed: "14:00:00", trainingLoad: 80 };
+    expect(implausible({ type: "strength_training", ...left })).toBe(true);
+    expect(implausible({ type: "paddelball", sport: "racket", ...left })).toBe(true);
+    // a run counts its moving time
+    expect(implausible({ ...run, km: 5, duration: "40:00", elapsed: "14:00:00" })).toBe(false);
+    expect(implausible({ type: "walking" })).toBe(false);
   });
 });
 

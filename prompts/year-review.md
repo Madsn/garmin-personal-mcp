@@ -35,9 +35,9 @@ Then answer in chat, in this order, short:
   year is the year of today, also say that a dashboard update adds it.
 - **Totals**: from `totals`: the sessions (`activities`), `activeDays`, `km`, `hours`, `ascentM` in
   metres, `calories` and `load`. When `estimatedLoads` is more than 0, say how many of the loads are
-  estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions have a time
-  that is not likely (over 12 h at under 1 km/h), and that this time and a load estimate from it do
-  not count.
+  estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions the recap
+  leaves out because no one did them (a run slower than 20:00/km, or over 12 h at under 1 km/h,
+  without a Garmin load): they count in no total.
 - **Sports**: a table of `sports` in the given order: `sport`, `sessions`, `km`, `hours` and `load`.
   Then `topSport`, the sport with the most hours. When `hours` is null in each row, it is the sport
   with the most sessions: say so.

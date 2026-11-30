@@ -3,6 +3,7 @@ import {
   type Activity,
   dayOf,
   groupOf,
+  implausible,
   isRunning,
   mondayOf,
   sessionSeconds,
@@ -102,7 +103,7 @@ export interface YearSummary {
     readonly calories: number | null;
     readonly load: number | null;
     readonly estimatedLoads: number | null;
-    /** The sessions whose time is not likely: it counts for nothing, also in a load estimate. */
+    /** The sessions that no one did (`implausible`), left out of the recap. */
     readonly unlikelyTimes: number | null;
   };
   readonly sports: readonly YearSport[];
@@ -158,9 +159,6 @@ const CONSISTENT_DAYS = 14;
 /** The days with a value that a month needs for its mean HRV or resting HR. */
 const MEAN_DAYS = 7;
 
-/** A session needs more seconds than this for its time to be unlikely. */
-const LONG_SECONDS = 12 * 3600;
-
 /** The parts of the day; at a tie the first one is the top. */
 const DAY_PARTS = ["morning", "afternoon", "evening", "night"] as const;
 
@@ -175,8 +173,6 @@ interface Session {
   readonly calories: number | undefined;
   readonly load: number | undefined;
   readonly estimate: boolean;
-  /** Its time is not likely, so it has no hours and no load estimate. */
-  readonly unlikely: boolean;
 }
 
 function round(v: number, decimals = 0): number {
@@ -223,40 +219,35 @@ function missingOf(span: DayRange, covered: DayRange | null): DayRange[] {
   ].filter((r) => r.from <= r.to);
 }
 
-/**
- * A long time at under 1 km/h: minutes typed as hours, or a strength or racket session left on.
- * A moving time with a Garmin load is measured, so a slow climb or an ultra stays.
- */
-function isUnlikely(a: Activity, seconds = 0, km = 0): boolean {
-  const moving = seconds === sessionSeconds({ ...a, elapsed: undefined });
-  const measured = moving && positive(a.trainingLoad) !== undefined;
-  return seconds > LONG_SECONDS && km < seconds / 3600 && !measured;
+/** The activities of the covered days. A start that is not such a day is left out. */
+function activitiesOf(input: YearInput, covered: DayRange | null): Activity[] {
+  const days = new Set(covered ? daysOf(covered) : []);
+  return input.activities.filter((a) => {
+    const day = dayOf(a);
+    return day !== undefined && days.has(day);
+  });
 }
 
-/** The sessions of the covered days, oldest first. A start that is not such a day is left out. */
-function sessionsOf(input: YearInput, covered: DayRange | null): Session[] {
-  const days = new Set(covered ? daysOf(covered) : []);
+/** The sessions of these activities, oldest first, with their values checked once. */
+function sessionsOf(input: YearInput, activities: readonly Activity[]): Session[] {
   const maxHR = positive(zonesOf(input.zones).maxHR);
-  return input.activities
-    .flatMap((a) => {
-      const day = dayOf(a);
-      if (day === undefined || !days.has(day)) return [];
+  return activities
+    .map((a) => {
       const seconds = positive(sessionSeconds(a));
-      const km = amount(a.km);
-      const unlikely = isUnlikely(a, seconds, km);
-      const avgHR = unlikely ? undefined : positive(a.avgHR);
-      const load = loadOf({ ...a, trainingLoad: amount(a.trainingLoad), avgHR }, maxHR);
+      const load = loadOf(
+        { ...a, trainingLoad: amount(a.trainingLoad), avgHR: positive(a.avgHR) },
+        maxHR,
+      );
       return {
         a,
-        day,
+        day: dayOf(a)!,
         sport: groupOf(a),
-        km,
-        hours: seconds === undefined || unlikely ? undefined : seconds / 3600,
+        km: amount(a.km),
+        hours: seconds === undefined ? undefined : seconds / 3600,
         ascentM: amount(a.ascentM),
         calories: amount(a.calories),
         load: amount(load?.value),
         estimate: load?.estimate === true,
-        unlikely,
       };
     })
     .toSorted((x, y) => order(String(x.a.start), String(y.a.start)));
@@ -298,7 +289,11 @@ function groupBy(
   return out;
 }
 
-function totalsOf(sessions: readonly Session[], covered: DayRange | null): YearSummary["totals"] {
+function totalsOf(
+  sessions: readonly Session[],
+  covered: DayRange | null,
+  leftOut: number,
+): YearSummary["totals"] {
   if (!covered) {
     return {
       activities: null,
@@ -319,7 +314,7 @@ function totalsOf(sessions: readonly Session[], covered: DayRange | null): YearS
     ascentM: rounded(known(sessions, (s) => s.ascentM)),
     calories: rounded(known(sessions, (s) => s.calories)),
     estimatedLoads: sessions.filter((s) => s.load !== undefined && s.estimate).length,
-    unlikelyTimes: sessions.filter((s) => s.unlikely).length,
+    unlikelyTimes: leftOut,
   };
 }
 
@@ -569,7 +564,12 @@ export function yearSummary(input: YearInput, year: number, today: string): Year
   };
   const covered = clip(input.coverage.activities, span);
   const missing = missingOf(span, covered);
-  const sessions = sessionsOf(input, covered);
+  // a session that no one did counts for nothing, as on the page
+  const activities = activitiesOf(input, covered);
+  const sessions = sessionsOf(
+    input,
+    activities.filter((a) => !implausible(a)),
+  );
   const sports = sportsOf(sessions);
   const monthSpans = monthsIn(span);
   const months = monthSpans.map((m) => monthOf(m, sessions, covered));
@@ -599,7 +599,7 @@ export function yearSummary(input: YearInput, year: number, today: string): Year
       ...(rhr.length > 0 ? { rhr: clip(input.coverage.rhr, span) } : {}),
     },
     measure,
-    totals: totalsOf(sessions, covered),
+    totals: totalsOf(sessions, covered, activities.length - sessions.length),
     sports,
     topSport: sports[0]?.sport ?? null,
     months,

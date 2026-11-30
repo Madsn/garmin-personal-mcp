@@ -132,6 +132,25 @@ export function sessionSeconds(a: Activity): number {
   return seconds(whole ? a.elapsed : a.duration);
 }
 
+/**
+ * A session that no one did: a run slower than 20:00/km, or any session over 12 hours at under
+ * 1 km/h. A watch left running gives these (a run of 50 hours for 8 km, a strength session left on),
+ * and so do minutes typed as hours. A moving time with a Garmin load is measured, so a steep climb or
+ * an ultra stays. The page and the year recap leave these sessions out and name them.
+ */
+export function implausible(a: Activity): boolean {
+  const s = sessionSeconds(a);
+  const km = typeof a.km === "number" && a.km > 0 ? a.km : 0;
+  const measured =
+    s === sessionSeconds({ ...a, elapsed: undefined }) &&
+    typeof a.trainingLoad === "number" &&
+    a.trainingLoad > 0;
+  // a time with no end is no time: the session counts, without hours
+  if (measured || !Number.isFinite(s)) return false;
+  if (isRunning(a) && km > 0 && s / km > 20 * 60) return true;
+  return s > 12 * 3600 && km < s / 3600;
+}
+
 export function dayOf(a: Activity): string | undefined {
   return typeof a.start === "string" && /^\d{4}-\d{2}-\d{2}/.test(a.start)
     ? a.start.slice(0, 10)

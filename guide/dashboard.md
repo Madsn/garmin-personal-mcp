@@ -238,6 +238,12 @@ column on a phone. Each widget is 1, 2 or 3 columns wide.
 The page uses the training load, HR zones and training effect from Garmin. It labels each value that
 it calculates as an estimate, and a missing value shows as "n/a".
 
+The page leaves out a session that no one did: a run slower than 20:00/km, or any session over 12
+hours at under 1 km/h. A watch that kept recording gives these. A session whose moving time has a
+Garmin load stays, such as a steep climb or an ultra. A note above each activity board names these
+sessions, so that you can correct or delete them in Garmin Connect. The Year tab leaves out the same
+sessions.
+
 The All board shows all types. Its Load safety widget has a second chart: the monotony and
 strain of each week. The Recovery board shows readiness, fitness age, the warning signs,
 load against recovery and the 14-day recovery widgets: HRV, resting HR, stress, sleep, sleep need,

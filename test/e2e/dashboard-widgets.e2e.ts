@@ -1072,6 +1072,14 @@ async function firstRow(file: string): Promise<string | null> {
   expect(errors).toEqual([]);
   return page.textContent("[data-id=activities] tbody tr");
 }
+/** 50 hours for 8 km, no Garmin load: the watch kept recording. */
+const odd = (a: Record<string, unknown>) => ({
+  ...a,
+  km: 8.15,
+  duration: "49:40:00",
+  elapsed: undefined,
+  trainingLoad: undefined,
+});
 /** A custom widget that shows the length and the ends of the data arrays. */
 const probe = custom(
   "probe",
@@ -1158,6 +1166,29 @@ describe("custom widgets and languages", () => {
       pageFile({ widgets: [mess, probe], layout: on("mess", "probe", "activities") }),
     );
     expect(after).toEqual(alone);
+  });
+
+  it("gives a custom widget no session that no one did, in either period", async () => {
+    const file = pageFile({
+      data: {
+        ...data,
+        v: DASHBOARD_VERSION,
+        activities: [odd(data.activities[0]), ...data.activities],
+        previousActivities: [odd(data.previousActivities[0]), ...data.previousActivities],
+      },
+      widgets: [
+        custom(
+          "n",
+          "el.textContent = [ctx.data.activities.length, ctx.data.previousActivities.length].join(' ');",
+        ),
+      ],
+      layout: on("n"),
+    });
+    const { page, errors } = await open(browser, file);
+    expect(await page.textContent("[data-id=n] .tile-body")).toBe(
+      `${data.activities.length} ${data.previousActivities.length}`,
+    );
+    expect(errors).toEqual([]);
   });
 
   it("shows the texts of a custom widget in the page language, else in English", async () => {

@@ -363,8 +363,10 @@ register({
         140,
       );
     }
-    // cadence and ground contact time first; a hidden chart draws itself when it shows
-    append(el, showAll(ctx, cells.slice(2), cells.length));
+    // cadence and ground contact time first, then as many as fill a row of a desktop tile: 2 in a
+    // tile of one column, 4 in one of three; a hidden chart draws itself when it shows
+    const span = Number(/\bspan-(\d)\b/.exec(el.closest(".tile")?.className ?? "")?.[1] ?? 1);
+    append(el, showAll(ctx, cells.slice(span + 1), cells.length));
   },
 });
 

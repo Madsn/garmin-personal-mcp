@@ -346,29 +346,29 @@ const MAX_HR = { zones: [{ sport: "DEFAULT", maxHeartRateUsed: 200 }] };
 
 const totals = (...acts: Activity[]) => yearSummary(input(acts, MAX_HR), 2026, "2026-01-31").totals;
 
-describe("year unlikely times", () => {
-  it("leaves the time and the load out, and keeps the rest of the session", () => {
+describe("year sessions that no one did", () => {
+  it("leaves the session out of every total and counts it", () => {
     const acts = [
       left("2026-01-05", { ascentM: 100, calories: 500, best: { "5k": "25:00" } }),
       run("2026-01-06", { km: 5, ascentM: 20, calories: 300, trainingLoad: 60 }),
     ];
     const y = yearSummary(input(acts, MAX_HR), 2026, "2026-01-31");
     expect(y.totals).toEqual({
-      activities: 2,
-      activeDays: 2,
-      km: 11,
+      activities: 1,
+      activeDays: 1,
+      km: 5,
       hours: 1,
-      ascentM: 120,
-      calories: 800,
+      ascentM: 20,
+      calories: 300,
       load: 60,
       estimatedLoads: 0,
       unlikelyTimes: 1,
     });
-    expect(y.sports).toEqual([{ sport: "running", sessions: 2, km: 11, hours: 1, load: 60 }]);
-    expect(y.months[0]).toMatchObject({ sessions: 2, activeDays: 2, km: 11, hours: 1, load: 60 });
-    expect(y.streaks.days).toEqual({ from: "2026-01-05", to: "2026-01-06", length: 2 });
-    expect(y.records["5k"]).toHaveLength(1);
-    expect(y.rhythm.weekdays).toEqual([1, 1, 0, 0, 0, 0, 0]);
+    expect(y.sports).toEqual([{ sport: "running", sessions: 1, km: 5, hours: 1, load: 60 }]);
+    expect(y.months[0]).toMatchObject({ sessions: 1, activeDays: 1, km: 5, hours: 1, load: 60 });
+    expect(y.streaks.days).toEqual({ from: "2026-01-06", to: "2026-01-06", length: 1 });
+    expect(y.records["5k"]).toBeUndefined();
+    expect(y.rhythm.weekdays).toEqual([0, 1, 0, 0, 0, 0, 0]);
   });
 
   it("is no longest or biggest session, and makes no week, month or block the biggest", () => {
@@ -386,17 +386,16 @@ describe("year unlikely times", () => {
     expect(y.bestBlock).toMatchObject({ from: "2026-01-05", to: "2026-02-01", value: 60 });
   });
 
-  it("has no hours and no load when it is the only session", () => {
+  it("leaves an empty recap when it is the only session", () => {
     const y = yearSummary(input([left("2026-01-05")], MAX_HR), 2026, "2026-01-31");
-    expect(y.totals).toMatchObject({ activities: 1, km: 6, hours: null, load: null });
-    expect(y.totals).toMatchObject({ estimatedLoads: 0, unlikelyTimes: 1 });
-    expect(y).toMatchObject({ measure: "hours", longest: null, biggest: null });
-    expect(y.sports).toEqual([{ sport: "running", sessions: 1, km: 6, hours: null, load: null }]);
+    expect(y.totals).toMatchObject({ activities: 0, activeDays: 0, unlikelyTimes: 1 });
+    expect(y).toMatchObject({ longest: null, biggest: null, sports: [] });
   });
 
-  it("keeps the time of a session with a Garmin load, such as a long climb", () => {
+  it("keeps a session whose moving time has a Garmin load, such as a long climb", () => {
     const climb = { type: "mountaineering", sport: "generic", trainingLoad: 300 };
     expect(totals(left("2026-01-05", climb))).toMatchObject({
+      activities: 1,
       hours: 36,
       load: 300,
       unlikelyTimes: 0,
@@ -404,58 +403,25 @@ describe("year unlikely times", () => {
   });
 
   it("takes a Garmin load of 0 as no load", () => {
-    const y = totals(left("2026-01-05", { trainingLoad: 0 }));
-    expect(y).toMatchObject({ hours: null, load: 0, estimatedLoads: 0, unlikelyTimes: 1 });
+    expect(totals(left("2026-01-05", { trainingLoad: 0 }))).toMatchObject({
+      activities: 0,
+      unlikelyTimes: 1,
+    });
   });
 
   it.each([
     ["strength training", { sport: "training", type: "strength_training" }],
     ["padel", { sport: "racket", type: "paddelball" }],
     ["tennis of an older row", { sport: undefined, type: "tennis" }],
-  ])("leaves out the time of %s left on, and keeps Garmin's load", (_name, extra) => {
+  ])("leaves out %s left on, even with Garmin's load", (_name, extra) => {
     const times = { duration: "20:00", elapsed: "14:00:00" };
     const act = run("2026-01-05", { ...extra, ...times, avgHR: 120, trainingLoad: 80 });
-    expect(totals(act)).toMatchObject({
-      hours: null,
-      load: 80,
-      estimatedLoads: 0,
-      unlikelyTimes: 1,
-    });
+    expect(totals(act)).toMatchObject({ activities: 0, unlikelyTimes: 1 });
   });
 
   it("counts each such session of any sport", () => {
     const ride = { type: "cycling", sport: "cycling" };
     expect(totals(left("2026-01-05"), left("2026-01-09", ride)).unlikelyTimes).toBe(2);
-  });
-
-  it.each([
-    ["12 h at under 1 km/h", "12:00:00", 1, 12, 0],
-    ["1 second over 12 h at under 1 km/h", "12:00:01", 1, null, 1],
-    ["13 h at 1 km/h", "13:00:00", 13, 13, 0],
-    ["13 h at just under 1 km/h", "13:00:00", 12.99, null, 1],
-    ["13 h and 1 second with 13 km", "13:00:01", 13, null, 1],
-    ["a 30 h ultra of 160 km", "30:00:00", 160, 30, 0],
-    ["20 km in 15 h (1.3 km/h)", "15:00:00", 20, 15, 0],
-    ["8 km in 11 h", "11:00:00", 8, 11, 0],
-    ["a run of 12 min typed as hours", "12:00:00", 2, 12, 0],
-    ["a run of 12:30 typed as hours", "12:30:00", 2, null, 1],
-    ["an hour of strength without km", "1:00:00", undefined, 1, 0],
-    ["a short walk at under 1 km/h", "1:00:00", 0.5, 1, 0],
-    ["a long session without km", "14:00:00", undefined, null, 1],
-    ["a session of 8 km without a time", undefined, 8, null, 0],
-    ["a long session of 0 km", "14:00:00", 0, null, 1],
-    ["a long session with a negative km", "14:00:00", -1, null, 1],
-    ["a long session with a km that is no number", "14:00:00", Number.NaN, null, 1],
-    ["a long session with a km text", "14:00:00", "8", null, 1],
-  ])("%s", (_name, duration, km, hours, unlikelyTimes) => {
-    expect(totals(run("2026-01-05", { duration, km }))).toMatchObject({ hours, unlikelyTimes });
-  });
-
-  it("reads the elapsed time of a strength session and the moving time of a run", () => {
-    const strength = { sport: "strengthTraining", type: "strength_training", km: 0.2 };
-    const times = { duration: "40:00", elapsed: "14:00:00" };
-    expect(totals(run("2026-01-05", { ...strength, ...times })).unlikelyTimes).toBe(1);
-    expect(totals(run("2026-01-05", { km: 0.2, ...times })).unlikelyTimes).toBe(0);
   });
 
   it("does not count one on a day that the cache does not hold", () => {

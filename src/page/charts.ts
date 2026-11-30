@@ -18,6 +18,7 @@ import {
   ScatterController,
   type ChartEvent,
   Tooltip,
+  type TooltipItem,
   type LegendElement,
   type LegendItem,
 } from "chart.js";
@@ -95,6 +96,21 @@ export function themeCharts(language: string): void {
   tip.bodyColor = token("text");
   tip.borderColor = token("line");
   tip.borderWidth = 1;
+  tip.filter = noZeroBars;
+  // flat tick labels: a long window skips some instead of turning them all, which takes a quarter of the height
+  Chart.defaults.scales.category.ticks.maxRotation = 0;
+}
+
+/** A bar of 0, which draws nothing. */
+const zeroBar = (i: TooltipItem<ChartType>) => i.element instanceof BarElement && i.raw === 0;
+
+/** The hover box leaves out the bars of 0 (a stacked week lists only its types), unless all are 0. */
+export function noZeroBars(
+  item: TooltipItem<ChartType>,
+  _i: number,
+  items: TooltipItem<ChartType>[],
+): boolean {
+  return !zeroBar(item) || items.every(zeroBar);
 }
 
 /** A point on a category axis: Chart.js places it by its label, but types its x as a number only. */

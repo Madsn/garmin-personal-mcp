@@ -850,9 +850,15 @@ describe("Totals of the year", () => {
   });
 
   it.each([
-    [1, "1 session has a time of over 12 hours at under 1 km/h: its time does not count."],
-    [2, "2 sessions have a time of over 12 hours at under 1 km/h: their time does not count."],
-  ])("says that the time of %i sessions does not count", async (unlikelyTimes, message) => {
+    [
+      1,
+      "1 session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.",
+    ],
+    [
+      2,
+      "2 sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.",
+    ],
+  ])("says that %i sessions are left out", async (unlikelyTimes, message) => {
     const { page } = await openYear({ ...YEAR, totals: { ...YEAR.totals, unlikelyTimes } });
     expect(await notes(page, "yearTotals")).toEqual([message]);
   });
@@ -956,6 +962,25 @@ describe("Month by month", () => {
     expect(await rows(page, "yearMonths")).toHaveLength(months.length);
     expect(await page.$("[data-id=yearMonths] details")).toBeNull();
     expect(await notes(page, "yearMonths")).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it("has no note on the sessions left out: the recap has its own", async () => {
+    const runs = data.activities.filter((a: { type: string }) => a.type === "running");
+    const bad = runs.at(-1);
+    const activities = data.activities.map((a: Record<string, unknown>) =>
+      a === bad ? { ...a, km: 8.15, duration: "49:40:00", trainingLoad: undefined } : a,
+    );
+    const file = pageFile({
+      data: { ...data, v: DASHBOARD_VERSION, year: YEAR, activities },
+      settings: { yearReview: true },
+    });
+    const banner = "[role=region][aria-label='Sessions left out']";
+    const { page, errors } = await open(browser, file, { hash: "#year" });
+    await page.waitForSelector("[data-id=yearMonths]");
+    expect(await page.$(banner)).toBeNull();
+    await page.click("[data-tab=running]");
+    await page.waitForSelector(banner);
     expect(errors).toEqual([]);
   });
 

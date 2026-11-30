@@ -7,7 +7,9 @@ import {
   type Activity,
   activitiesIn,
   GROUPS,
+  dayOf,
   groupOf,
+  implausible,
   isLate,
   named,
   weeksOf,
@@ -140,6 +142,8 @@ let weeks: string[] = [];
 let news: News | undefined;
 // closed in this tab: storage may be blocked
 let newsClosed = false;
+// sessions that no one did (a watch left running): out of every list, named in a note
+let odd: Activity[] = [];
 
 export function start(): void {
   G = window.GARMIN ?? { data: null, layout: null, widgets: [] };
@@ -175,6 +179,11 @@ export function start(): void {
   );
   const data = G.data;
   if (data) {
+    odd = data.activities.filter(implausible);
+    data.activities = data.activities.filter((a) => !implausible(a));
+    if (Array.isArray(data.previousActivities)) {
+      data.previousActivities = data.previousActivities.filter((a) => !implausible(a));
+    }
     tabs = calc.tabsFor(data.activities, S);
     weeks = weeksOf(data.start, data.end);
   }
@@ -800,6 +809,7 @@ function boardView(data: Data): HTMLElement {
     "main",
     { id: "board", role: "tabpanel", "aria-labelledby": `tab-${view.tab}`, tabindex: "-1" },
     !editing && missedBanner(data),
+    !editing && oddBanner(),
     mine && !editing && staleBanner(mine),
     news && !editing && !newsClosed && newsBanner(news),
     caption,
@@ -824,6 +834,42 @@ function missedBanner(data: Data): HTMLElement | false {
     "div",
     { class: "banner", role: "region", "aria-label": t("due.label") },
     h("p", {}, t("due.text", { date: writtenAt(data) ?? "" })),
+  );
+}
+
+/**
+ * The sessions of this board and window that the page left out, so that you can correct them in
+ * Garmin Connect. Only on an activity board: the Year tab has its own note on them.
+ */
+function oddBanner(): HTMLElement | false {
+  if (!isActivityTab(view.tab)) return false;
+  const type = boardType();
+  const shown = activitiesIn(odd, view.from, view.to).filter(
+    (a) => type === "all" || groupOf(a) === type,
+  );
+  if (shown.length === 0) return false;
+  return h(
+    "div",
+    { class: "banner", role: "region", "aria-label": t("odd.label") },
+    h("p", {}, t("odd.text")),
+    h(
+      "ul",
+      {},
+      ...shown.map((a) =>
+        h(
+          "li",
+          {},
+          [
+            fmt.longDay(dayOf(a)),
+            a.name ?? a.type ?? fmt.na,
+            typeof a.km === "number" ? fmt.dist(a.km, 2) : undefined,
+            fmt.hms(calc.sessionSeconds(a)),
+          ]
+            .filter((x) => x !== undefined)
+            .join(" · "),
+        ),
+      ),
+    ),
   );
 }
 

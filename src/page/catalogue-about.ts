@@ -47,7 +47,7 @@ export const ABOUT: Record<string, string> = {
   rideEfficiency:
     "The efficiency (normalized power per heartbeat) of the rides below Z4: each ride, the weekly mean and the last weeks against the first. It needs a power meter.",
   runningForm:
-    "Weekly cadence, ground contact, stride, vertical oscillation and ratio, and power, one small chart for each: cadence and ground contact first, the others under Show all.",
+    "Weekly cadence, ground contact, stride, vertical oscillation and ratio, and power, one small chart for each: 2 in a tile of one column, 3 in one of two, 4 in a full-width one, the others under Show all.",
   runWalk:
     "Run Walk Run sessions: the pace of the run segments, the overall pace and the walk time.",
   trainingEffect:

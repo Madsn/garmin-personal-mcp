@@ -446,8 +446,10 @@ out. To add one:
 | `teLabel.recovery` | Recovery |
 | `teLabel.aerobic_base` | Aerobic base |
 | `teLabel.tempo` | Tempo |
+| `teLabel.lactate_threshold` | Lactate threshold |
 | `teLabel.vo2max` | VO2 max |
 | `teLabel.anaerobic_capacity` | Anaerobic capacity |
+| `teLabel.speed` | Speed |
 | `hrvStatus.BALANCED` | Balanced |
 | `hrvStatus.UNBALANCED` | Unbalanced |
 | `hrvStatus.LOW` | Low |
@@ -641,7 +643,7 @@ out. To add one:
 | `yr.calories` | Calories |
 | `yr.estimates` | {n} estimate\|{n} estimates |
 | `yr.estimate` | estimate |
-| `yr.unlikely` | {n} session has a time of over 12 hours at under 1 km/h: its time does not count.\|{n} sessions have a time of over 12 hours at under 1 km/h: their time does not count. |
+| `yr.unlikely` | {n} session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.\|{n} sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load. |
 | `yr.month` | Month |
 | `yr.numbers` | Show the numbers |
 | `yr.partDays` | {n} day of data\|{n} days of data |
@@ -676,6 +678,8 @@ out. To add one:
 | `yr.meanNote` | A mean needs 7 values in its month. |
 | `due.label` | Refresh missed |
 | `due.text` | The automatic refresh has not updated this page since {date}. The computer was perhaps off, or the refresh failed: ask your assistant to check the automatic refresh. |
+| `odd.label` | Sessions left out |
+| `odd.text` | These sessions are too long for their distance and have no Garmin load, so the charts and totals leave them out. The watch probably kept recording: correct or delete them in Garmin Connect. |
 | `news.label` | New in this version |
 | `news.text` | This page now uses version {version} of garmin-personal-mcp. |
 | `news.textNoVersion` | This page now uses a new version of garmin-personal-mcp. |
