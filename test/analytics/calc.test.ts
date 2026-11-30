@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type Activity,
   activitiesIn,
@@ -20,6 +20,7 @@ import {
   weekIndex,
   weeksOf,
 } from "../../src/analytics/calc";
+import { addDays } from "../../src/dates";
 import { formatHash, parseHash } from "../../src/page/state";
 
 describe("activity types", () => {
@@ -331,5 +332,30 @@ describe("weekIndex", () => {
     ["a start that is not a date", "yesterday", -1],
   ])("finds %s", (_, start, i) => {
     expect(weekIndex({ start } as Activity, weeks)).toBe(i);
+  });
+
+  it.each([
+    ["the Sunday of the first week", "2026-10-11", 0],
+    ["a day in the gap", "2026-10-14", -1],
+    ["the Monday after the gap", "2026-10-19", 1],
+  ])("finds %s of weeks that are not next to each other", (_, day, i) => {
+    const gap = ["2026-10-05", "2026-10-19"];
+    // 2026-10-05 is a Monday, so its Sunday is 2026-10-11
+    expect(weekIndex({ start: `${day} 07:00:00` } as Activity, gap)).toBe(i);
+  });
+
+  it("gives -1 for an empty list", () => {
+    expect(weekIndex({ start: "2026-10-12 07:00:00" } as Activity, [])).toBe(-1);
+  });
+
+  it("does one date step for 53 weeks", () => {
+    const many = Array.from({ length: 53 }, (_, k) => addDays("2025-10-13", 7 * k));
+    const spy = vi.spyOn(Date, "parse");
+    try {
+      expect(weekIndex({ start: `${many[52]} 07:00:00` } as Activity, many)).toBe(52);
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

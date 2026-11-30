@@ -138,10 +138,13 @@ export function dayOf(a: Activity): string | undefined {
     : undefined;
 }
 
-/** The index in `weeks` (Mondays) of the week that holds the activity; -1 when none does. */
+/** The index in `weeks` (Mondays, in order) of the week that holds the activity; -1 when none does. */
 export function weekIndex(a: Activity, weeks: string[]): number {
   const d = dayOf(a);
-  return d ? weeks.findIndex((w) => d >= w && d <= addDays(w, 6)) : -1;
+  if (!d) return -1;
+  // the weeks are in order: only the last one that starts on or before the day can hold it
+  const i = weeks.findLastIndex((w) => w <= d);
+  return i >= 0 && d <= addDays(weeks[i]!, 6) ? i : -1;
 }
 
 export function mondayOf(day: string): string {
