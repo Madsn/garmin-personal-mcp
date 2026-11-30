@@ -51,14 +51,13 @@ When the dashboard needs one of these values, it calculates an estimate and labe
 
 The data folder has:
 
-| File                                        | Content                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `fit/{id}.fit`                              | the original .FIT files. The server downloads each file one time only.                                                    |
-| `exercises.json`                            | the exercise catalogue of Garmin, for the muscles of each exercise                                                        |
-| `dashboard-cache.json`                      | the dashboard data of the last calls, and the days that `getYearReview` fetched: an update or a later fetch can drop them |
-| `widgets.json`                              | your custom widgets: every dashboard page gets them                                                                       |
-| `auto-refresh.json`                         | the automatic update: its cron expression, its pages, the last run and the last successful run                            |
-| `auto-refresh.cmd`, `auto-refresh-task.xml` | Windows only: the script and the task of the automatic update                                                             |
+| File                   | Content                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `fit/{id}.fit`         | the original .FIT files. The server downloads each file one time only.                                                    |
+| `exercises.json`       | the exercise catalogue of Garmin, for the muscles of each exercise                                                        |
+| `dashboard-cache.json` | the dashboard data of the last calls, and the days that `getYearReview` fetched: an update or a later fetch can drop them |
+| `widgets.json`         | your custom widgets: every dashboard page gets them                                                                       |
+| `auto-refresh.json`    | the automatic update: its cron expression, its pages, the last run and the last successful run                            |
 
 The server writes its log to `~/.cache/garmin-personal-mcp/garmin-personal-mcp.log`. When the log
 is larger than 1 MB, the server moves it to `garmin-personal-mcp.log.1` and starts a new log.
@@ -67,3 +66,6 @@ The automatic update writes one line for each page to `~/.cache/garmin-personal-
 Its job is outside the data folder: `~/Library/LaunchAgents/com.indaco.garmin-personal-mcp.refresh.plist`
 on macOS, a line that ends with `# garmin-personal-mcp refresh` in your crontab on Linux, and the
 task `garmin-personal-mcp refresh` in Task Scheduler on Windows.
+On Windows, the job's `auto-refresh.cmd` and `auto-refresh-task.xml` are in `~/.config/garmin-mcp`.
+A computer user has one schedule, for one data folder. To use another data folder, run
+`schedule off` first, with `GARMIN_DATA_DIR` set to the folder that has the schedule.

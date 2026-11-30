@@ -1008,6 +1008,15 @@ describe("cli", () => {
       expect(schedule).toContain(`\n  /d/${shown}: a b\n`);
     });
 
+    it("shows that the job of another data folder runs, with the folder", () => {
+      expect(block({ installed: false, otherFolder: "/d/other", next: [] })[1]).toBe(
+        "  The job in launchd updates the pages of /d/other, not the pages of this data folder. Run the schedule again after you stop that one.",
+      );
+      expect(block({ installed: false, otherFolder: "/d/a\nb\u2028c", next: [] })[1]).toContain(
+        "the pages of /d/a b c, not",
+      );
+    });
+
     it("shows that the job is missing, and no next run when there is none", () => {
       expect(block({ installed: false, next: [] })).toEqual([
         HEAD,
@@ -1081,6 +1090,9 @@ describe("cli", () => {
         "  /d/garmin-dashboard.html",
         "Log: /h/refresh.log",
       ].join("\n"),
+    );
+    expect(summary({ ...on, installed: false, otherFolder: "/d/other" })).toContain(
+      "The job in launchd updates the pages of /d/other, not the pages of this data folder. Run the schedule again after you stop that one.",
     );
     expect(summary({ ...on, installed: false })).toContain(
       "The job is missing from launchd or cannot start (its Node.js or server file is gone). Run the schedule again.",
@@ -1766,6 +1778,12 @@ describe("doctor", () => {
     it("fails when the job is missing from the scheduler or cannot start", async () => {
       expect(await schedule({ installed: false })).toBe(
         "failed  Schedule: The job is missing from launchd or cannot start (its Node.js or server file is gone). Run the schedule again.",
+      );
+    });
+
+    it("fails when the job belongs to another data folder", async () => {
+      expect(await schedule({ installed: false, otherFolder: "/d/other" })).toBe(
+        "failed  Schedule: The job in launchd updates the pages of /d/other, not the pages of this data folder. Run the schedule again after you stop that one.",
       );
     });
 

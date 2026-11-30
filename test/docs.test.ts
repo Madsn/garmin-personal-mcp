@@ -178,6 +178,13 @@ describe("guide", () => {
         "[Year review](year-review.md) |",
     );
     expect(flat("guide/tools.md")).toContain(
+      "On Windows, the job's `auto-refresh.cmd` and `auto-refresh-task.xml` are in `~/.config/garmin-mcp`.",
+    );
+    expect(flat("guide/tools.md")).not.toContain("| `auto-refresh.cmd`");
+    expect(flat("guide/tools.md")).toContain(
+      "A computer user has one schedule, for one data folder. To use another data folder, run `schedule off` first, with `GARMIN_DATA_DIR` set to the folder that has the schedule.",
+    );
+    expect(flat("guide/tools.md")).toContain(
       "| `dashboard-cache.json` | the dashboard data of the last calls, and the days that `getYearReview` fetched: an update or a later fetch can drop them |",
     );
     expect(flat("guide/dashboard.md")).toContain(
@@ -585,17 +592,17 @@ describe("review texts", () => {
 
 describe("SECURITY.md", () => {
   it("says in SECURITY.md that the server creates its data files private", () => {
-    const security = readFileSync("SECURITY.md", "utf8");
+    const security = flat("SECURITY.md");
     for (const sentence of [
-      "- **Local data**: the data folder has your .FIT files, the dashboard cache and the page, with your\n  health data.",
+      "- **Local data**: the data folder has your .FIT files, the dashboard cache and the page, with your health data.",
       "A .FIT file can have your GPS track.",
-      "The server creates these files so that only you\n  can read them: mode 600 in folders of mode 700 on macOS and Linux.",
-      "A file that exists keeps its\n  mode.",
-      "On Windows, the files get the access of their folder.",
-      "On macOS and Linux, a new page with\n  the `shared` setting (a page for your coach) gets mode 644, so that other users of the computer can\n  read it, for example through a shared folder or a web server.",
-      "A folder that the server makes stays\n  700, so put the page in a folder that others can already open.",
-      "To share another page in this way,\n  give it mode 644 yourself.",
-      "`.gitignore` excludes `api-key`,\n  `*.fit` and `*.zip` files.",
+      "The server creates these files so that only you can read them: mode 600 in folders of mode 700 on macOS and Linux.",
+      "A file that exists keeps its mode.",
+      "On Windows, the files get the access of their folder, but the script that Task Scheduler runs is in your profile folder, so a data folder that others can write does not let them change it.",
+      "On macOS and Linux, a new page with the `shared` setting (a page for your coach) gets mode 644, so that other users of the computer can read it, for example through a shared folder or a web server.",
+      "A folder that the server makes stays 700, so put the page in a folder that others can already open.",
+      "To share another page in this way, give it mode 644 yourself.",
+      "`.gitignore` excludes `api-key`, `*.fit` and `*.zip` files.",
     ])
       expect(security).toContain(sentence);
   });

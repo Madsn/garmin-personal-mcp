@@ -812,7 +812,9 @@ const nextText = (s: Status) => s.next?.join(", ") || "n/a";
 const hasFailed = (s: Status) => (s.last?.failed.length ?? 0) > 0;
 
 const missingJob = (s: Status) =>
-  `The job is missing from ${s.scheduler} or cannot start (its Node.js or server file is gone). Run the schedule again.`;
+  s.otherFolder
+    ? `The job in ${s.scheduler} updates the pages of ${plain(s.otherFolder)}, not the pages of this data folder. Run the schedule again after you stop that one.`
+    : `The job is missing from ${s.scheduler} or cannot start (its Node.js or server file is gone). Run the schedule again.`;
 
 /** The text of `schedule`. */
 export function summary(s: Status): string {

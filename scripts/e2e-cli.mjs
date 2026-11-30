@@ -548,8 +548,14 @@ if (WINDOWS && process.env.E2E_SCHEDULE) {
     const query = schtasks("/Query", "/TN", TASK, "/XML", "ONE");
     check("schedule job: the task is in Task Scheduler", query.status === 0, safe(query.stderr));
     const named = /<Command>(.*?)<\/Command>/s.exec(query.stdout)?.[1]?.trim();
-    const script = named && existsSync(named) ? named : join(dataDir, "auto-refresh.cmd");
+    const script =
+      named && existsSync(named) ? named : join(home, ".config", "garmin-mcp", "auto-refresh.cmd");
     check("schedule job: the .cmd file is there", existsSync(script), script);
+    check(
+      "schedule job: the data folder has neither job file",
+      !existsSync(join(dataDir, "auto-refresh.cmd")) &&
+        !existsSync(join(dataDir, "auto-refresh-task.xml")),
+    );
 
     // 1. the file through cmd.exe
     dueAgain();
@@ -608,7 +614,8 @@ if (WINDOWS && process.env.E2E_SCHEDULE) {
     check("schedule job: off removes the task", schtasks("/Query", "/TN", TASK).status !== 0);
     check(
       "schedule job: off removes the .cmd file and the task file",
-      !existsSync(script) && !existsSync(join(dataDir, "auto-refresh-task.xml")),
+      !existsSync(script) &&
+        !existsSync(join(home, ".config", "garmin-mcp", "auto-refresh-task.xml")),
     );
   } catch (e) {
     check("schedule job: the checks ran to their end", false, safe(e.message));

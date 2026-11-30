@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve, win32 } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { name } from "../package.json";
@@ -69,6 +69,8 @@ export interface Status {
    * the schedule again).
    */
   installed?: boolean;
+  /** The data folder that the installed job updates, when it is not this one (only one job exists for each user). */
+  otherFolder?: string;
   log?: string;
   /** The last run of `refresh --auto`, and the pages it could not update. */
   last?: LastRun;
@@ -395,19 +397,46 @@ ${when.join("\n")}
 
 const sh = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
-/** The crontab line; % is a newline for cron, so it is escaped. */
+/**
+ * The crontab line; % is a newline for cron, so it is escaped. The command starts with `mkdir -p`
+ * for the log folder: without it the shell cannot open the log and does not run the command.
+ */
 export function cronLine(job: Job, c: Cron): string {
   const env = Object.entries(job.env).map(([k, v]) => `${k}=${sh(v)}`);
-  const command = [...env, sh(job.program), ...job.args.map(sh), ">>", sh(job.log), "2>&1"].join(
-    " ",
-  );
+  const body = [...env, sh(job.program), ...job.args.map(sh), ">>", sh(job.log), "2>&1"].join(" ");
+  const command = `mkdir -p ${sh(dirname(job.log))}; ${body}`;
   return `${c.text} ${command.replaceAll("%", "\\%")} ${MARK}`;
 }
 
+/** Our crontab line: active (not commented out) and ending with the mark. */
+const isOurs = (l: string) => !l.trimStart().startsWith("#") && l.trimEnd().endsWith(MARK);
+
 /** The crontab with our line replaced (or removed when `line` is undefined); other lines stay. */
 export function withCronLine(crontab: string, line: string | undefined): string {
-  const kept = crontab.split("\n").filter((l) => l.trim() !== "" && !l.endsWith(MARK));
+  const kept = crontab.split("\n").filter((l) => l.trim() !== "" && !isOurs(l));
   return [...kept, ...(line ? [line] : [])].map((l) => `${l}\n`).join("");
+}
+
+/** A folder that a job names: unknown (undefined) when it is missing or not absolute. */
+const absolute = (v: string | undefined) => (v !== undefined && isAbsolute(v) ? v : undefined);
+
+/** The data folder in the plist of the job. */
+export function plistOwner(text: string): string | undefined {
+  const v = /<key>GARMIN_DATA_DIR<\/key><string>([^<]*)<\/string>/.exec(text)?.[1];
+  return absolute(v?.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+}
+
+/** The data folder in our active crontab line. */
+export function cronOwner(crontab: string): string | undefined {
+  const line = crontab.split("\n").find(isOurs);
+  const v = /GARMIN_DATA_DIR='((?:[^']|'\\'')*)'/.exec(line ?? "")?.[1];
+  return absolute(v?.replaceAll("\\%", "%").replaceAll("'\\''", "'"));
+}
+
+/** The data folder in the Windows script of the job. */
+export function scriptOwner(text: string): string | undefined {
+  const v = /^set "GARMIN_DATA_DIR=([^\r\n]*)"\r?$/m.exec(text)?.[1];
+  return absolute(v?.replaceAll("%%", "%"));
 }
 
 /** A value in a batch file: % starts a variable, so a literal % is %%. */
@@ -423,9 +452,15 @@ export function windowsScript(job: Job): string {
     k === "PATH" ? `set "PATH=${bat(v)};%PATH%"` : `set "${k}=${bat(v)}"`,
   );
   const command = [job.program, ...job.args].map((a) => `"${bat(a)}"`).join(" ");
-  return ["@echo off", "chcp 65001 >nul", ...env, `${command} >> "${bat(job.log)}" 2>&1`, ""].join(
-    "\r\n",
-  );
+  const folder = bat(win32.dirname(job.log));
+  return [
+    "@echo off",
+    "chcp 65001 >nul",
+    ...env,
+    `if not exist "${folder}" mkdir "${folder}"`,
+    `${command} >> "${bat(job.log)}" 2>&1`,
+    "",
+  ].join("\r\n");
 }
 
 const tags = (names: string[]) => names.map((n) => `<${n} />`).join("");
@@ -482,6 +517,8 @@ ${triggers.join("\n")}
 `;
 }
 
+const OLD_JOB_FILES = ["auto-refresh.cmd", "auto-refresh-task.xml"];
+
 export class AutoRefresh {
   constructor(
     private readonly config: Config,
@@ -499,11 +536,19 @@ export class AutoRefresh {
   get #plist() {
     return join(this.home, "Library/LaunchAgents", `${LABEL}.plist`);
   }
+  /** The Windows job files are in the profile: a data folder that others can write cannot change them. */
+  get #jobDir() {
+    return join(this.home, ".config/garmin-mcp");
+  }
   get #script() {
-    return join(this.config.dataDir, "auto-refresh.cmd");
+    return join(this.#jobDir, "auto-refresh.cmd");
   }
   get #taskFile() {
-    return join(this.config.dataDir, "auto-refresh-task.xml");
+    return join(this.#jobDir, "auto-refresh-task.xml");
+  }
+  /** The job files of earlier versions were in the data folder. */
+  async #rmOldFiles() {
+    for (const f of OLD_JOB_FILES) await rm(join(this.config.dataDir, f), { force: true });
   }
   get #log() {
     return join(this.home, LOG_DIR, "refresh.log");
@@ -520,13 +565,15 @@ export class AutoRefresh {
   async status(): Promise<Status> {
     const state = await this.#state();
     if (!state) return { scheduled: false };
+    const otherFolder = await this.#otherOwner();
     return {
       scheduled: true,
       cron: state.cron,
       next: nextRuns(parseCron(state.cron), new Date(), 3),
       pages: state.pages,
       scheduler: this.#scheduler,
-      installed: (await this.#installed()) && this.#canStart(state),
+      installed: !otherFolder && (await this.#installed()) && this.#canStart(state),
+      ...(otherFolder ? { otherFolder } : {}),
       log: this.#log,
       ...(state.last ? { last: state.last } : {}),
       ...(state.lastOk ? { lastOk: state.lastOk } : {}),
@@ -606,9 +653,22 @@ export class AutoRefresh {
     if (!existsSync(page)) {
       throw new Error(`${page} does not exist: make it first with the training-dashboard prompt`);
     }
+    const { program } = this.#job();
+    if (!existsSync(program)) {
+      throw new Error(
+        `${program} does not exist, so the scheduled job could not start: start the server with a Node.js that comes with npm`,
+      );
+    }
     const old = await this.#state();
     const cron = parseCron(o.cron ?? old?.cron ?? DEFAULT_CRON);
     const pages = [...new Set([...(old?.pages ?? []), page])];
+    // an owner without a state file is an orphan: the job is replaced
+    const owner = await this.#otherOwner();
+    if (owner && existsSync(join(owner, STATE_FILE))) {
+      throw new Error(
+        `The ${this.#scheduler} job updates the pages of ${owner.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")}. A computer user has one schedule: run "schedule off" with GARMIN_DATA_DIR set to that folder first.`,
+      );
+    }
     return { old, cron, pages };
   }
 
@@ -644,15 +704,23 @@ export class AutoRefresh {
   /** Removes the page; without a page, or when no page is left, removes the job. */
   async off(path?: string): Promise<Status> {
     let old: State | undefined;
+    // the job of another data folder stays
+    const owner = await this.#owner();
+    const mine = owner !== undefined && this.#isThis(owner);
+    const other = owner !== undefined && !mine;
     try {
       old = await this.#state();
     } catch {
       // a damaged file: the page list is lost; each page clears its due time on its next write
-      await this.#uninstall();
+      if (!other) await this.#uninstall();
       await rm(this.#stateFile, { force: true });
       return { scheduled: false };
     }
-    if (!old) return { scheduled: false };
+    if (!old) {
+      // no state file: only a job that names this folder is ours
+      if (mine) await this.#uninstall();
+      return { scheduled: false };
+    }
     const pages = path ? old.pages.filter((p) => p !== pageTarget(this.config.dataDir, path)) : [];
     // a page without a schedule expects no run
     for (const p of old.pages) if (!pages.includes(p)) await patchDue(p, undefined);
@@ -660,7 +728,7 @@ export class AutoRefresh {
       await this.#save({ ...old, pages });
       return this.status();
     }
-    await this.#uninstall();
+    if (!other) await this.#uninstall();
     await rm(this.#stateFile, { force: true });
     return { scheduled: false };
   }
@@ -706,10 +774,12 @@ export class AutoRefresh {
     } else if (this.platform === "linux") {
       await this.#must("crontab", ["-"], withCronLine(await this.#crontab(), cronLine(job, c)));
     } else {
+      await mkdir(this.#jobDir, { recursive: true });
       await writeFile(this.#script, windowsScript(job));
       // schtasks reads the task XML as UTF-16 with a byte order mark
       await writeFile(this.#taskFile, Buffer.from(`\ufeff${taskXml(this.#script, c)}`, "utf16le"));
       await this.#must("schtasks", ["/Create", "/F", "/TN", TASK, "/XML", this.#taskFile]);
+      await this.#rmOldFiles();
     }
   }
 
@@ -723,6 +793,7 @@ export class AutoRefresh {
       await this.exec("schtasks", ["/Delete", "/F", "/TN", TASK]);
       await rm(this.#script, { force: true });
       await rm(this.#taskFile, { force: true });
+      await this.#rmOldFiles();
     }
   }
 
@@ -732,8 +803,29 @@ export class AutoRefresh {
       const job = `${this.#domain()}/${LABEL}`;
       return existsSync(this.#plist) && (await this.exec("launchctl", ["print", job])).code === 0;
     }
-    if (this.platform === "linux") return (await this.#crontab()).includes(MARK);
+    if (this.platform === "linux") return (await this.#crontab()).split("\n").some(isOurs);
     return (await this.exec("schtasks", ["/Query", "/TN", TASK])).code === 0;
+  }
+
+  /** The data folder that the installed job updates; undefined when there is no job or it does not say. */
+  async #owner(): Promise<string | undefined> {
+    try {
+      if (this.platform === "darwin") return plistOwner(await readFile(this.#plist, "utf8"));
+      if (this.platform === "linux") return cronOwner(await this.#crontab());
+      return scriptOwner(await readFile(this.#script, "utf8"));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The owner of the job when it is another data folder. */
+  async #otherOwner(): Promise<string | undefined> {
+    const owner = await this.#owner();
+    return owner !== undefined && !this.#isThis(owner) ? owner : undefined;
+  }
+
+  #isThis(folder: string): boolean {
+    return resolve(folder) === resolve(this.config.dataDir);
   }
 
   #domain(): string {
