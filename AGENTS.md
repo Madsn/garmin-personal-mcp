@@ -32,7 +32,7 @@ Smoke test: the server must answer with one JSON line and nothing else on stdout
 
 ```bash
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' \
-  | timeout 10 node dist/index.js
+  | node dist/index.js
 ```
 
 ## Rules

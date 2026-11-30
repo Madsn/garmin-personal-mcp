@@ -593,7 +593,6 @@ const WORKOUT: [WorkoutMetric, Key, unit: string, digits: number, better?: "up" 
 /** The workouts chosen in each workout trend, by board and widget, until a reload. */
 const chosenWorkouts = new Map<string, string[]>();
 const MAX_WORKOUTS = 3;
-/** The sessions in the table before "Show all". */
 
 register({
   id: "workoutTrend",

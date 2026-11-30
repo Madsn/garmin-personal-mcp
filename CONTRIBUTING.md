@@ -143,6 +143,7 @@ pnpm test:coverage       # Vitest with coverage, report in coverage/
 pnpm build               # tsdown, the page template, then the third-party notices
 pnpm build:site          # the website in dist-site/, after the build
 pnpm test:page           # the dashboard page and the website in headless Chromium, after both builds
+pnpm test:e2e            # the built commands on this system, with a fake Garmin, after the build
 ```
 
 `pnpm test:page` needs the Chromium headless shell. Install it one time:
@@ -187,6 +188,15 @@ file does not match the bundle.
 - **The README lists each tool, prompt and environment variable.** `guide/prompts.md` documents each
   prompt argument, and `guide/year-review.md` those of `year-review`. Update them in the same PR. Do
   not put the details of a prompt in the README.
+- **The guide has an index.** A new, renamed or removed page in `guide/` changes its line in
+  `guide/README.md`.
+- **Client-neutral text.** The server runs in every stdio MCP client. Text that a user or a model
+  reads (README, guides, page texts, prompts, tool descriptions) says "your assistant" or "the
+  assistant". Name a client only for its own steps (install, configuration, slash commands) and for
+  measurements made with it.
+- **Name the clients of a feature that only some clients show**, such as the dashboard in the chat.
+  Write "tested" only for a client that you tried. Mark the others "not tested". Do not write "some
+  assistants".
 - **Dependencies are the latest versions.** Runtime libraries are dev dependencies, because tsdown
   bundles them into `dist/index.js`, and `npx` installs nothing else.
 - **Strict types.** Give unknown data the type `unknown` and narrow it. The only `any` in `src/` is
@@ -203,8 +213,10 @@ module that they test (`test/tools.test.ts` for `src/tools.ts`).
 - **No real Garmin calls.** Mock `fetch`, or give the code a mocked API client.
 - **No writes to your home folder.** Use a temporary folder for the data folder, and set `HOME`
   for tests of the log.
-- **No waits in real time.** Use `vi.useFakeTimers()`. One exception: a wait of 0 ms that lets promise
-  callbacks run, as in `test/page/mcp-app.test.ts`.
+- **No waits in real time.** Use `vi.useFakeTimers()`. Two exceptions: a wait of 0 ms that lets promise
+  callbacks run, as in `test/page/mcp-app.test.ts`, and the test "waits for a command that closes
+  its input and goes on" in `test/schedule.test.ts`, which waits 300 ms in a child process because
+  a real pipe is the point.
 - **Synthetic page data.** The page tests use the synthetic data in
   `test/fixtures/dashboard-data.json`.
 

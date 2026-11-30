@@ -607,3 +607,42 @@ describe("SECURITY.md", () => {
       expect(security).toContain(sentence);
   });
 });
+
+describe("CONTRIBUTING.md", () => {
+  it("lists the e2e command and keeps the rules of AGENTS.md", () => {
+    const contributing = flat("CONTRIBUTING.md");
+    for (const sentence of [
+      "pnpm test:e2e # the built commands on this system, with a fake Garmin, after the build",
+      "- **The guide has an index.** A new, renamed or removed page in `guide/` changes its line in `guide/README.md`.",
+      '- **Client-neutral text.** The server runs in every stdio MCP client. Text that a user or a model reads (README, guides, page texts, prompts, tool descriptions) says "your assistant" or "the assistant". Name a client only for its own steps (install, configuration, slash commands) and for measurements made with it.',
+      '- **Name the clients of a feature that only some clients show**, such as the dashboard in the chat. Write "tested" only for a client that you tried. Mark the others "not tested". Do not write "some assistants".',
+      'Two exceptions: a wait of 0 ms that lets promise callbacks run, as in `test/page/mcp-app.test.ts`, and the test "waits for a command that closes its input and goes on" in `test/schedule.test.ts`, which waits 300 ms in a child process because a real pipe is the point.',
+    ])
+      expect(contributing).toContain(sentence);
+  });
+
+  it("has each command of the AGENTS.md list that it must have", () => {
+    for (const command of [
+      "pnpm lint",
+      "pnpm typecheck",
+      "pnpm test",
+      "pnpm build",
+      "pnpm test:e2e",
+    ])
+      expect(flat("CONTRIBUTING.md")).toContain(command);
+  });
+
+  it("names the schedule test that waits in real time", () => {
+    expect(readFileSync("test/schedule.test.ts", "utf8")).toContain(
+      'it("waits for a command that closes its input and goes on"',
+    );
+  });
+});
+
+describe("AGENTS.md", () => {
+  it("runs the smoke test without timeout, which stock macOS does not have", () => {
+    const agents = readFileSync("AGENTS.md", "utf8");
+    expect(agents).toContain("| node dist/index.js");
+    expect(agents).not.toContain("timeout 10");
+  });
+});

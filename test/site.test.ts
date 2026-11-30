@@ -475,3 +475,20 @@ describe("demo data", () => {
     for (const r of recovery.slice(-14)) expect(Object.keys(r).length).toBeGreaterThan(4);
   });
 });
+
+describe("llms.txt and the start steps", () => {
+  it("lists each page of the guide index", () => {
+    const llms = readFileSync("site/public/llms.txt", "utf8");
+    const pages = [...readFileSync("guide/README.md", "utf8").matchAll(/\]\(([\w-]+\.md)\)/g)].map(
+      (m) => m[1],
+    );
+    expect(pages).toContain("cli.md");
+    for (const page of pages) expect(llms, page).toContain(`/guide/${page})`);
+  });
+
+  it("takes the package name of the start step from the facts", () => {
+    const start = readFileSync("site/partials/start.html", "utf8");
+    expect(start).not.toContain("@indaco/garmin-personal-mcp");
+    expect(render()).toContain(`npx -y ${facts().package} setup`);
+  });
+});

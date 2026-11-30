@@ -70,7 +70,7 @@ register({
           ratio === null ? fmt.na : fmt.num(ratio, 2),
           h(
             "span",
-            { class: ratio !== null && (ratio < 0.8 || ratio > 1.3) ? "warn" : "good" },
+            { class: ratio === null ? undefined : ratio < 0.8 || ratio > 1.3 ? "warn" : "good" },
             t("kpi.band"),
           ),
           filtered && t("kpi.ratioAll"),

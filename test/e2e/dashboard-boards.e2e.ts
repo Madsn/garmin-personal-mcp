@@ -317,6 +317,46 @@ describe("overview widgets", () => {
       pageFile({ data: { ...data, v: DASHBOARD_VERSION, prevStart: "2026-10-05" } }),
     );
     expect(await ratios(short.page)).toEqual(["n/a", "n/a"]);
+    // the band under a missing ratio has no colour class; under a ratio it is good or warn
+    const bands = (p: typeof short.page) =>
+      p.$eval(
+        "[data-id=kpis] .kpi:has(.kpi-label:text-matches('^Load ratio')) .kpi-sub span",
+        (b) => b.getAttribute("class"),
+      );
+    expect(await bands(short.page)).toBeNull();
+    expect(await bands(full.page)).toMatch(/^(good|warn)$/);
+  });
+
+  it.each([
+    { name: "even load", last: 100, ratio: "1.00", band: "good" },
+    { name: "a heavier last week", last: 160, ratio: "1.39", band: "warn" },
+    { name: "a lighter last week", last: 50, ratio: "0.57", band: "warn" },
+  ])("colours the load band $band for $name", async ({ last, ratio, band }) => {
+    // one run a day for the 28 days that end on the page's end day: 100 each, the last 7 days at `last`
+    const activities = Array.from({ length: 28 }, (_, i) => {
+      const day = new Date(Date.parse(`${data.end}T00:00:00Z`) - (27 - i) * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      return {
+        id: 9000 + i,
+        name: `Run ${i}`,
+        type: "running",
+        start: `${day} 10:00:00`,
+        duration: "30:00",
+        trainingLoad: i >= 21 ? last : 100,
+      };
+    });
+    const { page } = await open(
+      browser,
+      pageFile({
+        data: { ...data, v: DASHBOARD_VERSION, activities, prevStart: "2026-05-04" },
+      }),
+    );
+    const tile = page.locator("[data-id=kpis] .kpi", {
+      has: page.locator(".kpi-label", { hasText: /^Load ratio/ }),
+    });
+    expect(await tile.locator(".kpi-value").textContent()).toBe(ratio);
+    expect(await tile.locator(".kpi-sub span").getAttribute("class")).toBe(band);
   });
 
   it("shows a calendar day with its activities on hover", async () => {

@@ -14,6 +14,7 @@ The server is read-only: it writes nothing back to Garmin. Laps and strength set
 - [Prompts](https://github.com/indaco/garmin-personal-mcp/blob/main/guide/prompts.md): each prompt, its arguments, and what it compares
 - [Year review](https://github.com/indaco/garmin-personal-mcp/blob/main/guide/year-review.md): the recap of a calendar year, its form and its limits
 - [Dashboard](https://github.com/indaco/garmin-personal-mcp/blob/main/guide/dashboard.md): make and update the page, show it in the chat, boards and widgets, themes, languages and page settings
+- [Commands](https://github.com/indaco/garmin-personal-mcp/blob/main/guide/cli.md): the terminal commands info, doctor, setup, refresh and schedule, and their exit codes
 - [Troubleshooting](https://github.com/indaco/garmin-personal-mcp/blob/main/guide/troubleshooting.md): problems and their solutions
 - [What's new]({{url}}whats-new.html): the highlights of each release, and how to update
 

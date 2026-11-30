@@ -653,7 +653,6 @@ function topSet(sets: Json[]): string | undefined {
   return top ? `${top.kg} kg x ${top.reps}` : undefined;
 }
 
-/** The fastest effort of each distance, with its activity. */
 const RECENT_SWIMS = 8;
 const openWater = (a: Activity) => String(a.type ?? "").includes("open_water");
 const numberOrNull = (v: unknown) => (typeof v === "number" ? v : null);
@@ -725,7 +724,6 @@ function fastestEfforts(acts: Json[]): Digest["bestEfforts"] {
   });
 }
 
-/** An efficiency to 2 decimals; null stays null. */
 const r0 = (v: number | null) => (v === null ? null : round(v, 0));
 const r2 = (v: number | null) => (v === null ? null : round(v, 2));
 /** A change in %, 1 decimal; null without one. */
