@@ -104,6 +104,18 @@ describe("preset", () => {
     ]);
   });
 
+  it("gives the calendar two columns of the overview row, beside readiness", () => {
+    expect(
+      preset("all")
+        .slice(0, 3)
+        .map((i) => [i.widget, i.span]),
+    ).toEqual([
+      ["kpis", 3],
+      ["readiness", 1],
+      ["calendar", 2],
+    ]);
+  });
+
   it("has the warning signs on a row of their own on the Recovery board, right after Fitness age", () => {
     expect(preset("recovery").map((i) => [i.widget, i.span])).toEqual([
       ["readiness", 2],

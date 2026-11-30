@@ -5,8 +5,9 @@ type Row = [widget: string, span: Span][];
 const PRESETS: Record<string, Row> & { generic: Row } = {
   all: [
     ["kpis", 3],
-    ["readiness", 2],
-    ["calendar", 1],
+    // the calendar needs the width for its weeks; readiness keeps its four numbers in a 2 × 2 block
+    ["readiness", 1],
+    ["calendar", 2],
     ["periodComparison", 3],
     ["weeklyVolume", 2],
     ["intensityMinutes", 1],

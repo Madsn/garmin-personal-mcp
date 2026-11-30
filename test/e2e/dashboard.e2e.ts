@@ -1199,12 +1199,12 @@ describe("edit mode", () => {
       });
 
       it("is forgotten by Reset board", async () => {
-        // the press keeps calendar at 2; the preset has it at 1, beside readiness at 2
-        const { page, errors } = await pressed([of("calendar", 2), of("x", 1)]);
-        expect(await spans(page)).toBe("calendar:2 x:1");
+        // the press keeps readiness at 2; the preset has it at 1, beside calendar at 2
+        const { page, errors } = await pressed([of("readiness", 2), of("x", 1)]);
+        expect(await spans(page)).toBe("readiness:2 x:1");
         await page.click(".edit-bar >> text=Reset board");
         const reset = await spans(page);
-        expect(reset).toContain("readiness:2 calendar:1");
+        expect(reset).toContain("readiness:1 calendar:2");
         await page.click(".edit-bar >> text=Auto-arrange");
         expect(await spans(page)).toBe(reset);
         expect(errors).toEqual([]);
