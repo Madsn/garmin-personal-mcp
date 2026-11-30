@@ -115,6 +115,143 @@ describe("strength board", () => {
     expect(errors).toEqual([]);
   });
 
+  it("shows the sets of each movement as a week grid: most sets first, n/a for a week without sets", async () => {
+    // the oldest strength session lost its sets, as one past the 30 newest
+    const oldest = data.activities.findLastIndex((a: { type: string }) =>
+      a.type.includes("strength"),
+    );
+    const activities = data.activities.map((a: Record<string, unknown>, i: number) =>
+      i === oldest ? { ...a, exercises: undefined } : a,
+    );
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: { ...data, v: DASHBOARD_VERSION, activities } }),
+      { hash: "#strengthTraining" },
+    );
+    const tile = "[data-id=setsPerCategory]";
+    // a grid, not a chart with a legend of every movement
+    expect(await page.$$(`${tile} canvas`)).toHaveLength(0);
+    const lines = await page.$$eval(`${tile} .cal-row:not(.cal-head)`, (all) =>
+      all.map((r) => ({
+        label: r.querySelector(".cal-label")!.textContent,
+        total: Number(r.querySelector(".cal-total")!.textContent),
+        cells: [...r.querySelectorAll(".cal-cell")].map((c) => c.className.split(" ")[1]),
+        hidden: r.closest("[hidden]") !== null,
+      })),
+    );
+    // the movements, then the total of each week
+    const grid = lines.slice(0, -1);
+    const foot = lines.at(-1)!;
+    expect(foot.label).toBe("Total");
+    expect(foot.hidden).toBe(false);
+    expect(grid.length).toBeGreaterThan(1);
+    const totals = grid.map((r) => r.total);
+    expect(totals).toEqual(totals.toSorted((a, b) => b - a));
+    // the week of that session is a gap in every row, never a week of 0 sets
+    const week = grid[0].cells.indexOf("na");
+    expect(week).toBeGreaterThanOrEqual(0);
+    expect(lines.every((r) => r.cells[week] === "na")).toBe(true);
+    expect(foot.total).toBe(totals.reduce((a, b) => a + b, 0));
+    expect(grid.every((r) => r.cells.length === 13)).toBe(true);
+    // the first 10 rows show, "Show all" opens the others
+    expect(grid.filter((r) => !r.hidden)).toHaveLength(Math.min(10, grid.length));
+    // the tip of a cell names the movement and the week and gives the sets
+    const top = page.locator(`${tile} .cal-cell[tabindex="0"]`);
+    expect(await top.getAttribute("data-i")).toBe(String(12 * lines.length));
+    await top.hover();
+    expect(await page.textContent(`${tile} .cal-tip`)).toMatch(
+      new RegExp(`^${grid[0].label} · [A-Z][a-z]{2} \\d+\\*?Sets: \\d+$`),
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it("moves through a heat grid with the arrow keys: a row up or down, a week left or right, never past a week's ends", async () => {
+    // the newest strength session gets 3 more movements, so "Show all" hides some rows
+    const newest = data.activities.findIndex((a: { type: string }) => a.type.includes("strength"));
+    const activities = data.activities.map((a: Record<string, unknown>, i: number) =>
+      i === newest
+        ? {
+            ...a,
+            exercises: [
+              ...(a.exercises as unknown[]),
+              ...["Carry", "Sled", "Plyo"].map((category) => ({
+                exercise: category,
+                category,
+                sets: [{ reps: 5 }],
+              })),
+            ],
+          }
+        : a,
+    );
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: { ...data, v: DASHBOARD_VERSION, activities } }),
+      { hash: "#strengthTraining" },
+    );
+    const tile = "[data-id=setsPerCategory]";
+    // the movements and the total row; "Show all" hides the movements after the 10th
+    const [count, shown] = await page.$$eval(`${tile} .cal-row:not(.cal-head)`, (r) => [
+      r.length,
+      r.filter((x) => !(x as HTMLElement).hidden).length,
+    ]);
+    expect(count).toBeGreaterThan(shown);
+    await page.focus(`${tile} .cal-cell[tabindex="0"]`);
+    const focused = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.i);
+    const start = Number(await focused());
+    await page.keyboard.press("ArrowDown");
+    expect(Number(await focused())).toBe(start + 1);
+    await page.keyboard.press("ArrowLeft");
+    expect(Number(await focused())).toBe(start + 1 - count);
+    // the last week has no week after it: the focus stays
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    expect(Number(await focused())).toBe(start + 1);
+    // up from the top row: the focus stays in its week
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    expect(Number(await focused())).toBe(start);
+    // down past the hidden rows to the total, and no further
+    for (let i = 0; i < shown - 2; i++) await page.keyboard.press("ArrowDown");
+    expect(Number(await focused())).toBe(start + shown - 2);
+    await page.keyboard.press("ArrowDown");
+    expect(Number(await focused())).toBe(start + count - 1);
+    await page.keyboard.press("ArrowDown");
+    expect(Number(await focused())).toBe(start + count - 1);
+    await page.keyboard.press("ArrowUp");
+    expect(Number(await focused())).toBe(start + shown - 2);
+    expect(await page.$$eval(`${tile} .cal-cell[tabindex="0"]`, (c) => c.length)).toBe(1);
+    // the tab stop on a row that "Show less" hides goes back to the top row of its week
+    await page.click(`${tile} .btn.more`);
+    await page.focus(`${tile} .cal-cell[data-i="${start + shown - 2}"]`);
+    await page.keyboard.press("ArrowDown");
+    expect(Number(await focused())).toBe(start + shown - 1);
+    await page.click(`${tile} .btn.more`);
+    const stop = await page.$$eval(`${tile} .cal-cell[tabindex="0"]`, (c) =>
+      c.map((x) => ({ i: (x as HTMLElement).dataset.i, hidden: x.closest("[hidden]") !== null })),
+    );
+    expect(stop).toEqual([{ i: String(start), hidden: false }]);
+    expect(errors).toEqual([]);
+  });
+
+  it("folds the sets of each muscle group by week under the averages", async () => {
+    const { page, errors } = await open(browser, pageFile(), { hash: "#strengthTraining" });
+    const tile = "[data-id=muscleBalance]";
+    expect(await page.textContent(`${tile} details summary`)).toBe("Sets each week");
+    expect(await page.isVisible(`${tile} .cal`)).toBe(false);
+    await page.click(`${tile} details summary`);
+    const labels = await page.$$eval(`${tile} .cal-label`, (l) => l.map((x) => x.textContent));
+    expect(labels[0]).toBe("Chest");
+    // the last 12 weeks at most
+    expect(
+      await page.$$eval(
+        `${tile} .cal-row:not(.cal-head)`,
+        (r) => r[0].querySelectorAll(".cal-cell").length,
+      ),
+    ).toBe(12);
+    expect(await page.$$(`${tile} .cal-foot`)).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
   it("averages the muscle sets without the week in progress, except when it is the only week", async () => {
     // 4 weeks, 12 sets in each of the first 3 and 2 in the one in progress (a Wednesday)
     const weeks = [
@@ -222,6 +359,31 @@ describe("strength board", () => {
     expect(await tag.textContent()).toBe("down");
     expect(await tag.getAttribute("title")).toBe(
       "The best of the last sessions (14 days or more) is more than 5% under the best of as many sessions before them",
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it("shows the empty state, not a grid of 0 sets, when no set of any session was done", async () => {
+    const activities = data.activities.map((a: Record<string, unknown>) =>
+      Array.isArray(a.exercises)
+        ? {
+            ...a,
+            exercises: (a.exercises as { sets: unknown[] }[]).map((e) => ({
+              ...e,
+              sets: e.sets.map(() => ({ reps: 0 })),
+            })),
+          }
+        : a,
+    );
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: { ...data, v: DASHBOARD_VERSION, activities } }),
+      { hash: "#strengthTraining" },
+    );
+    const tile = "[data-id=setsPerCategory]";
+    expect(await page.$$(`${tile} .cal`)).toHaveLength(0);
+    expect(await page.innerText(`${tile} .empty`)).toBe(
+      "No set in the selected weeks has any reps.",
     );
     expect(errors).toEqual([]);
   });

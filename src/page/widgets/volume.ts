@@ -5,6 +5,8 @@ import { register } from "../registry";
 import type { Ctx } from "../registry";
 import {
   alpha,
+  heatGrid,
+  type HeatRow,
   everyActivity,
   typeName,
   kpi,
@@ -407,100 +409,29 @@ register({
     const minutes = (d: string) =>
       (byDay.get(d) ?? []).reduce((s, a) => s + sessionSeconds(a) / 60, 0);
     const weekday = new Intl.DateTimeFormat(ctx.lang, { weekday: "short", timeZone: "UTC" });
-    const tip = h("div", { class: "cal-tip", role: "status", hidden: true });
-    let shown: HTMLElement | undefined;
-    // in viewport coordinates: a tile body clips what is absolute inside it
-    const place = () => {
-      if (tip.hidden || !shown?.isConnected) return;
-      const box = shown.getBoundingClientRect();
-      const { width, height } = tip.getBoundingClientRect();
-      const view = document.documentElement;
-      const below = box.bottom + 6;
-      const top = below + height <= view.clientHeight - 8 ? below : box.top - 6 - height;
-      tip.style.left = `${Math.max(8, Math.min(box.left, view.clientWidth - width - 8))}px`;
-      tip.style.top = `${Math.max(8, top)}px`;
-      // a focus can scroll the page: follow the cell for as long as the tip shows
-      window.addEventListener("scroll", place, { capture: true, once: true, passive: true });
-    };
     // the last day of the window takes the tab stop
     const last = windowEnd(ctx);
-    const show = (cell: HTMLElement, d: string) => {
-      const acts = byDay.get(d) ?? [];
-      tip.replaceChildren(
-        h("strong", {}, fmt.longDay(d)),
-        h("div", {}, acts.length ? t("cal.minutes", { n: fmt.num(minutes(d)) }) : t("cal.rest")),
-        ...acts.map((a) =>
-          h(
-            "div",
-            { class: "small" },
-            `${a.name ?? ""} · ${typeof a.km === "number" ? `${fmt.dist(a.km)} · ` : ""}${fmt.hours(sessionSeconds(a))}`,
-          ),
-        ),
-      );
-      tip.hidden = false;
-      shown = cell;
-      place();
-    };
-    // one tab stop: the arrow keys move a day (up, down) or a week (left, right)
-    const grid = h("div", {
-      class: "cal",
-      role: "group",
-      "aria-label": t("cal.label"),
-      style: `grid-template-columns: auto repeat(${ctx.weeks.length}, minmax(10px, 20px))`,
-      onkeydown: (e: KeyboardEvent) => {
-        const cell = (e.target as HTMLElement).closest<HTMLElement>(".cal-cell[data-date]");
-        if (!cell) return;
-        if (e.key === "Escape") {
-          tip.hidden = true;
-          return;
-        }
-        const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
-        if (step === undefined) return;
-        e.preventDefault();
-        const next = grid.querySelector<HTMLElement>(
-          `[data-date="${addDays(cell.dataset.date!, step)}"]`,
-        );
-        if (!next) return;
-        cell.tabIndex = -1;
-        next.tabIndex = 0;
-        next.focus();
-      },
-    });
-    for (let day = 0; day < 7; day++) {
-      grid.append(
-        h(
-          "span",
-          { class: "cal-day muted small" },
-          day % 2 === 0 ? weekday.format(new Date(Date.UTC(2026, 0, 5 + day))) : "",
-        ),
-      );
-      for (const w of ctx.weeks) {
+    let focus: [number, number] = [0, 0];
+    const rows: HeatRow[] = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      label: day % 2 === 0 ? weekday.format(new Date(Date.UTC(2026, 0, 5 + day))) : "",
+      cells: ctx.weeks.map((w, c) => {
         const d = addDays(w, day);
-        if (d > ctx.data.end) {
-          grid.append(h("span", { class: "cal-cell out" }));
-          continue;
-        }
-        const cell = h("button", {
-          class: `cal-cell l${level(minutes(d))}`,
-          "data-date": d,
-          tabindex: d === last ? "0" : "-1",
-          "aria-label": `${fmt.longDay(d)}: ${byDay.has(d) ? t("cal.minutes", { n: fmt.num(minutes(d)) }) : t("cal.rest")}`,
-          onpointerenter: () => show(cell, d),
-          onfocus: () => show(cell, d),
-          onclick: () => show(cell, d),
-          onpointerleave: () => (tip.hidden = true),
-          onblur: () => (tip.hidden = true),
-        });
-        grid.append(cell);
-      }
-    }
-    const legend = h(
-      "div",
-      { class: "cal-legend muted small", "aria-hidden": "true" },
-      t("cal.less"),
-      ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `cal-cell l${l}` })),
-      t("cal.more"),
-    );
-    append(el, h("div", { class: "cal-wrap" }, grid, tip), legend);
+        if (d > ctx.data.end) return null;
+        if (d === last) focus = [day, c];
+        const acts = byDay.get(d) ?? [];
+        return {
+          level: level(minutes(d)),
+          label: fmt.longDay(d),
+          value: acts.length ? t("cal.minutes", { n: fmt.num(minutes(d)) }) : t("cal.rest"),
+          more: () =>
+            acts.map(
+              (a) =>
+                `${a.name ?? ""} · ${typeof a.km === "number" ? `${fmt.dist(a.km)} · ` : ""}${fmt.hours(sessionSeconds(a))}`,
+            ),
+          date: d,
+        };
+      }),
+    }));
+    append(el, ...heatGrid(ctx, { label: t("cal.label"), rows, focus }));
   },
 });

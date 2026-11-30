@@ -244,3 +244,181 @@ export function picker(
 }
 
 export const note = (text: string) => h("p", { class: "muted small note" }, text);
+
+/** A cell of a heat grid. */
+export interface HeatCell {
+  /** The colour step 0-4, or "na" for a gap: a week that holds a session without the value. */
+  level: number | "na";
+  /** What the cell is, e.g. a day or a row and week: the first line of the tip. */
+  label: string;
+  /** Its value, e.g. "45 min": the second line of the tip. */
+  value: string;
+  /** More tip lines, in small text. */
+  more?: () => string[];
+  /** The number in the cell, when the grid has room for it. */
+  text?: string;
+  /** A calendar day. */
+  date?: string;
+}
+
+/** A row of a heat grid; a null cell is a day after the data. */
+export interface HeatRow {
+  label: string;
+  cells: (HeatCell | null)[];
+  total?: string;
+}
+
+/**
+ * Rows × columns of coloured cells, with a tip, one tab stop and arrow keys, and a less/more key. The
+ * cells shrink to the tile, so every column shows. Up and down move one cell along the columns, left
+ * and right one column, past the rows that "Show all" hides. Without a foot row, up and down go on
+ * into the next column (the next day of a calendar); with one, they stop at the column's ends. Rows
+ * after LIST_ROWS wait behind "Show all"; the foot row, e.g. the total of each week, always shows.
+ */
+export function heatGrid(
+  ctx: Ctx,
+  opts: {
+    label: string;
+    rows: HeatRow[];
+    /** The tab stop: row, column. */
+    focus: [number, number];
+    /** Column labels; an empty string leaves a column without one. */
+    head?: string[];
+    /** A colour token for the cells; the default is "good". */
+    color?: string;
+    /** A last row that "Show all" never hides. */
+    foot?: HeatRow;
+  },
+): (HTMLElement | false)[] {
+  const { head } = opts;
+  const rows = opts.foot ? [...opts.rows, opts.foot] : opts.rows;
+  const cols = Math.max(0, ...rows.map((r) => r.cells.length));
+  const numbers = rows.some((r) => r.cells.some((c) => c?.text !== undefined));
+  const hasTotals = rows.some((r) => r.total !== undefined);
+  const tip = h("div", { class: "cal-tip", role: "status", hidden: true });
+  let shown: HTMLElement | undefined;
+  // in viewport coordinates: a tile body clips what is absolute inside it
+  const place = () => {
+    if (tip.hidden || !shown?.isConnected) return;
+    const box = shown.getBoundingClientRect();
+    const { width, height } = tip.getBoundingClientRect();
+    const view = document.documentElement;
+    const below = box.bottom + 6;
+    const top = below + height <= view.clientHeight - 8 ? below : box.top - 6 - height;
+    tip.style.left = `${Math.max(8, Math.min(box.left, view.clientWidth - width - 8))}px`;
+    tip.style.top = `${Math.max(8, top)}px`;
+    // a focus can scroll the page: follow the cell for as long as the tip shows
+    window.addEventListener("scroll", place, { capture: true, once: true, passive: true });
+  };
+  const show = (el: HTMLElement, cell: HeatCell) => {
+    tip.replaceChildren(
+      h("strong", {}, cell.label),
+      h("div", {}, cell.value),
+      ...(cell.more?.() ?? []).map((x) => h("div", { class: "small" }, x)),
+    );
+    tip.hidden = false;
+    shown = el;
+    place();
+  };
+  // cells count down the columns: up and down step 1, left and right a column
+  const index = (r: number, c: number) => c * rows.length + r;
+  const grid = h("div", {
+    class: `cal${cols > 26 ? " dense" : ""}${numbers ? " numbers" : ""}`,
+    role: "group",
+    "aria-label": opts.label,
+    style: `grid-template-columns: auto repeat(${cols}, minmax(0, ${numbers ? "48px" : "20px"}))${hasTotals ? " auto" : ""};${opts.color ? ` --heat: ${ctx.color(opts.color)}` : ""}`,
+    onkeydown: (e: KeyboardEvent) => {
+      const cell = (e.target as HTMLElement).closest<HTMLElement>(".cal-cell[data-i]");
+      if (!cell) return;
+      if (e.key === "Escape") {
+        tip.hidden = true;
+        return;
+      }
+      const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -rows.length, ArrowRight: rows.length }[
+        e.key
+      ];
+      if (step === undefined) return;
+      e.preventDefault();
+      const box = e.currentTarget as HTMLElement;
+      const at = (i: number) => box.querySelector<HTMLElement>(`[data-i="${i}"]`);
+      const from = Number(cell.dataset.i);
+      let i = from + step;
+      while (at(i)?.closest("[hidden]")) i += step;
+      const next = at(i);
+      if (!next) return;
+      const column = (n: number) => Math.floor(n / rows.length);
+      if (opts.foot && Math.abs(step) === 1 && column(i) !== column(from)) return;
+      cell.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    },
+  });
+  if (head)
+    grid.append(
+      h(
+        "div",
+        { class: "cal-row cal-head muted small", "aria-hidden": "true" },
+        h("span", {}),
+        ...head.map((x, i) => h("span", { class: i === cols - 1 ? "end" : undefined }, x)),
+        hasTotals && h("span", { class: "cal-total" }, ctx.t("pc.total")),
+      ),
+    );
+  const lines = rows.map((row, r) =>
+    h(
+      "div",
+      { class: row === opts.foot ? "cal-row cal-foot" : "cal-row" },
+      h("span", { class: "cal-label muted small", title: row.label }, row.label),
+      ...row.cells.map((cell, c) => {
+        if (!cell) return h("span", { class: "cal-cell out" });
+        const el: HTMLElement = h(
+          "button",
+          {
+            class: `cal-cell ${cell.level === "na" ? "na" : `l${cell.level}`}`,
+            "data-i": index(r, c),
+            "data-date": cell.date,
+            tabindex: r === opts.focus[0] && c === opts.focus[1] ? "0" : "-1",
+            "aria-label": `${cell.label}: ${cell.value}`,
+            onpointerenter: () => show(el, cell),
+            onfocus: () => show(el, cell),
+            onclick: () => show(el, cell),
+            onpointerleave: () => (tip.hidden = true),
+            onblur: () => (tip.hidden = true),
+          },
+          cell.text,
+        );
+        return el;
+      }),
+      hasTotals && h("span", { class: "cal-total small" }, row.total ?? ""),
+    ),
+  );
+  grid.append(...lines);
+  const gaps = rows.some((r) => r.cells.some((c) => c?.level === "na"));
+  const legend = h(
+    "div",
+    { class: "cal-legend muted small", "aria-hidden": "true" },
+    ctx.t("cal.less"),
+    ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `cal-cell l${l}` })),
+    ctx.t("cal.more"),
+    gaps && h("span", { class: "cal-cell na" }),
+    gaps && ctx.fmt.na,
+  );
+  if (opts.color) legend.style.setProperty("--heat", ctx.color(opts.color));
+  const more = showRest(ctx, lines.slice(0, opts.rows.length));
+  // "Show less" can hide the tab stop: give it to the first row of its column, which always shows
+  if (more)
+    more.addEventListener("click", () => {
+      const stop = grid.querySelector<HTMLElement>('.cal-cell[tabindex="0"]');
+      const first = index(0, Math.floor(Number(stop?.dataset.i) / rows.length));
+      const to = grid.querySelector<HTMLElement>(`[data-i="${first}"]`);
+      if (!stop?.closest("[hidden]") || !to) return;
+      stop.tabIndex = -1;
+      to.tabIndex = 0;
+    });
+  return [h("div", { class: "cal-wrap" }, grid, tip), legend, more];
+}
+
+/** Week labels for a heat grid: each one when they fit, else about 5, the last week always. */
+export function weekHeads(ctx: Ctx, weeks: string[], each: boolean): string[] {
+  const step = each ? 1 : Math.ceil(weeks.length / 5);
+  return weeks.map((w, i) => ((weeks.length - 1 - i) % step === 0 ? weekLabel(ctx, w) : ""));
+}

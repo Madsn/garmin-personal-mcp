@@ -535,6 +535,23 @@ describe("overview widgets", () => {
     expect(stops).toEqual(["2026-09-06"]);
   });
 
+  it("fits every week of a long window in the calendar tile", async () => {
+    // 46 weeks: at 10 px a column and 4 px gaps the newest weeks were cut off
+    const long = { ...data, v: DASHBOARD_VERSION, start: "2025-12-15" };
+    const { page, errors } = await open(browser, pageFile({ data: long }));
+    const fit = await page.$eval("[data-id=calendar] .tile-body", (body) => {
+      const edge = body.getBoundingClientRect().right;
+      const cells = [...body.querySelectorAll(".cal-row")].map((r) => r.lastElementChild!);
+      return {
+        weeks: body.querySelector(".cal-row")!.querySelectorAll(".cal-cell").length,
+        over: Math.max(...cells.map((c) => c.getBoundingClientRect().right - edge)),
+      };
+    });
+    expect(fit.weeks).toBe(46);
+    expect(fit.over).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
   it("shows n/a without a unit for a missing distance", async () => {
     const swim = {
       id: 9200,
@@ -1931,20 +1948,26 @@ describe("plan adherence", () => {
       ["Exercises hit", colours.good],
       ["Exercises missed", colours.bad],
     ]);
-    // the weeks of the sets chart, stacked on both axes
+    // the weeks of the plan chart, stacked on both axes: the weeks of the sets grid
     const axes = await page.evaluate(() => {
       const charts = Object.values(window.Chart!.instances);
       const c = charts.find((x) => x.canvas.closest("[data-widget=planAdherence]"))!;
-      const sets = charts.find((x) => x.canvas.closest("[data-widget=setsPerCategory]"))!;
       const scales = c.options.scales as Record<string, { stacked?: boolean }>;
+      // the weeks of the sets grid: the cells of its first row
+      const first = document.querySelector(
+        "[data-widget=setsPerCategory] .cal-row:not(.cal-head)",
+      )!;
       return {
         labels: c.data.labels,
-        sets: sets.data.labels,
+        // "<movement> · <week>: <sets>"
+        sets: [...first.querySelectorAll(".cal-cell")].map(
+          (x) => /· (.+?): /.exec(x.getAttribute("aria-label")!)![1],
+        ),
         stacked: [scales.x?.stacked, scales.y?.stacked],
       };
     });
     expect(axes.labels).toHaveLength(13);
-    expect(axes.labels).toEqual(axes.sets);
+    expect(axes.sets).toEqual(axes.labels);
     expect(axes.stacked).toEqual([true, true]);
     // the counts align right, the exercise name does not
     expect(

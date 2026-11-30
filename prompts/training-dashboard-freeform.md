@@ -363,10 +363,12 @@ indoor/outdoor split; for mountain-bike rides, `grit` (how hard the ride was) an
 for each session. **Racket sports** adds the sport, avg HR and time in Z3+ for each session, Z4-5 share and peak HR.
 It also adds calories per hour, training effect, and its load against a run of the same length.
 
-The **Strength** tab adds, after the weekly chart: a weekly chart of completed sets for each
-movement category, and the **muscle-group balance**. The balance shows one bar for each muscle
+The **Strength** tab adds, after the weekly chart: a grid of completed sets, one row for each
+movement category and one column for each week, with the total of each week (a stacked chart of
+20 categories has no room), and the **muscle-group balance**. The balance shows one bar for each muscle
 group: its average completed sets per week in the selected weeks, against the 10-20 band. It also
-gives the push:pull ratio. Then:
+gives the push:pull ratio, and under a fold, a grid of the sets of each muscle group in the last 12
+weeks. Then:
 
 1. **Exercises**: a table with one row for each exercise, grouped by muscle group. Each group has
    a header row with its number of exercises and completed sets. Show the name, sessions, last

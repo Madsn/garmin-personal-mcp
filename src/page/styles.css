@@ -1030,19 +1030,54 @@
     color: var(--text);
     text-decoration: underline dotted var(--muted);
   }
-  /* Consistency calendar */
+  /* Heat grids: the Consistency calendar, sets per movement, muscle groups by week */
   .cal-wrap {
     position: relative;
   }
-  /* 20 px days 4 px apart: a 24 px target for each */
+  /* up to 20 px cells 4 px apart, a 24 px target; they shrink to the tile, so every week shows */
   .cal {
+    --heat: var(--good);
     display: grid;
     justify-content: start;
     gap: 4px;
     align-items: center;
+    &.dense {
+      gap: 1px;
+    }
+  }
+  /* a row is a subgrid, so "Show all" hides it as one element */
+  .cal-row:not([hidden]) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  /* a week label is centred on its column and may spill over its neighbours, which have none; the
+     last one ends with its column, clear of the total */
+  .cal-head {
+    white-space: nowrap;
+    & > span {
+      justify-self: center;
+    }
+    & > :is(.end, .cal-total) {
+      justify-self: end;
+    }
+  }
+  /* a phone has no room for the labels of many weeks: the last week keeps its label */
+  @media (max-width: 520px) {
+    .cal.dense {
+      & .cal-head > span:not(.end, .cal-total) {
+        visibility: hidden;
+      }
+      & .cal-label {
+        max-width: 7em;
+      }
+    }
   }
   .cal-legend {
+    --heat: var(--good);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     margin-top: 8px;
@@ -1050,16 +1085,37 @@
       width: 12px;
     }
   }
-  .cal-day {
+  /* a fixed width: with overflow hidden, an auto width would give the label column no room */
+  .cal-label {
+    width: max-content;
+    max-width: 9em;
     padding-right: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* the total of each week, under the rows */
+  .cal-foot {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+    & .cal-label {
+      font-weight: 600;
+    }
+  }
+  .cal-total {
+    padding-left: 6px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .cal-cell {
     aspect-ratio: 1;
     width: 100%;
-    border-radius: 3px;
+    border-radius: min(3px, 20%);
     border: 0;
     padding: 0;
     background: var(--panel2);
+    color: var(--text);
     cursor: pointer;
     &.out {
       background: none;
@@ -1069,6 +1125,17 @@
     &:not(.out) {
       box-shadow: inset 0 0 0 1px var(--control-border);
     }
+    /* a gap, not a 0: hatched */
+    &.na {
+      background: repeating-linear-gradient(135deg, var(--panel2) 0 3px, transparent 3px 6px);
+    }
+  }
+  .numbers .cal-cell {
+    aspect-ratio: auto;
+    height: 24px;
+    overflow: hidden;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   /* the ring of a day in --text, with a panel-coloured gap: it borders panel colours only, in every theme */
   .tile-body .cal-cell:focus-visible {
@@ -1077,16 +1144,18 @@
     box-shadow: inset 0 0 0 4px var(--panel);
   }
   .cal-cell.l1 {
-    background: color-mix(in srgb, var(--good) 30%, var(--panel2));
+    background: color-mix(in srgb, var(--heat) 30%, var(--panel2));
   }
   .cal-cell.l2 {
-    background: color-mix(in srgb, var(--good) 55%, var(--panel2));
+    background: color-mix(in srgb, var(--heat) 55%, var(--panel2));
   }
   .cal-cell.l3 {
-    background: color-mix(in srgb, var(--good) 78%, var(--panel2));
+    background: color-mix(in srgb, var(--heat) 78%, var(--panel2));
+    color: var(--panel);
   }
   .cal-cell.l4 {
-    background: var(--good);
+    background: var(--heat);
+    color: var(--panel);
   }
   .cal-tip {
     position: fixed;

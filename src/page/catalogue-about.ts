@@ -58,9 +58,10 @@ export const ABOUT: Record<string, string> = {
     "The share of the longest run in each week's km (flagged above 35%), weekly ascent, and the pace split and HR drift of races and long runs.",
   workoutTrend:
     "The same workout (runs with the same name, without the place that Garmin puts before it) across weeks: pace, HR, efficiency, running form and the laps on the planned target, up to 3 workouts side by side; intervals by their work laps. Only on a page with the workout comparison (setting workouts).",
-  setsPerCategory: "Completed sets of each movement category each week.",
+  setsPerCategory:
+    "A grid of the completed sets of each movement category each week, most sets first, with the total of each movement and of each week.",
   muscleBalance:
-    "Average weekly sets of each muscle group against 10-20, without the week in progress, and the push:pull ratio.",
+    "Average weekly sets of each muscle group against 10-20, without the week in progress, the push:pull ratio, and a grid of the sets of each group in the last 12 weeks.",
   planAdherence:
     "The planned exercises hit and missed each week, from the plan that the watch ran, and the exercises missed most with the reason. Only the sessions you did: a skipped planned session leaves no file and is not counted.",
   exercises:

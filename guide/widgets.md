@@ -41,8 +41,8 @@ it by hand.
 | Race predictor | `racePredictor` | Predicted 5 km, 10 km, half marathon and marathon times (Riegel), from the best effort of 5 km or more. | running | 1 |
 | Long runs and pace split | `longRuns` | The share of the longest run in each week's km (flagged above 35%), weekly ascent, and the pace split and HR drift of races and long runs. | running | 2 |
 | Workout trend | `workoutTrend` | The same workout (runs with the same name, without the place that Garmin puts before it) across weeks: pace, HR, efficiency, running form and the laps on the planned target, up to 3 workouts side by side; intervals by their work laps. Only on a page with the workout comparison (setting workouts). | running | 3 |
-| Sets per movement | `setsPerCategory` | Completed sets of each movement category each week. | strengthTraining | 2 |
-| Muscle-group balance | `muscleBalance` | Average weekly sets of each muscle group against 10-20, without the week in progress, and the push:pull ratio. | strengthTraining | 1 |
+| Sets per movement | `setsPerCategory` | A grid of the completed sets of each movement category each week, most sets first, with the total of each movement and of each week. | strengthTraining | 2 |
+| Muscle-group balance | `muscleBalance` | Average weekly sets of each muscle group against 10-20, without the week in progress, the push:pull ratio, and a grid of the sets of each group in the last 12 weeks. | strengthTraining | 1 |
 | Planned exercises hit | `planAdherence` | The planned exercises hit and missed each week, from the plan that the watch ran, and the exercises missed most with the reason. Only the sessions you did: a skipped planned session leaves no file and is not counted. | strengthTraining | 3 |
 | Exercises | `exercises` | Each exercise by muscle group, with sort, search and group filter, and a tag on a stalled or falling lift; a row opens its trend and its sessions. | strengthTraining | 3 |
 | Sessions | `strengthSessions` | Each strength session with its exercises and sets in order, the last 6 first, the others under Show all. | strengthTraining | 3 |

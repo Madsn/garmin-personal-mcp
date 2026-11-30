@@ -4,59 +4,78 @@ import { register } from "../registry";
 import type { Ctx } from "../registry";
 import type { ExerciseStats, MuscleGroup, StrengthSet } from "../../analytics/strength";
 import { oneSession } from "./types";
-import { kpi, kpiRow, note, showRest, table, weekLabel } from "./ui";
+import {
+  heatGrid,
+  type HeatRow,
+  kpi,
+  kpiRow,
+  note,
+  showRest,
+  table,
+  weekHeads,
+  weekLabel,
+} from "./ui";
 
 /** The Strength board: sets per movement, muscle-group balance, the exercises with their detail, the sessions. */
 
 const mg = (g: string) => `mg.${g}` as Key;
-const PALETTE = [
-  "strengthTraining",
-  "accent",
-  "good",
-  "warn",
-  "bad",
-  "swimming",
-  "hiking",
-  "racket",
-  "cycling",
-  "running",
-  "generic",
-];
-
 register({
   id: "setsPerCategory",
   render(el, ctx) {
     if (oneSession(el, ctx) || noCompleteWeek(el, ctx)) return;
     const sets = ctx.calc.setsByCategory(ctx.activities, ctx.weeks);
     const names = Object.keys(sets).toSorted((a, b) => sum(sets[b]) - sum(sets[a]));
-    ctx.chart(
-      el,
-      {
-        type: "bar",
-        data: {
-          labels: ctx.weeks.map((w) => weekLabel(ctx, w)),
-          datasets: names.map((name, i) => ({
-            label: name,
-            data: sets[name],
-            backgroundColor: ctx.color(PALETTE[i % PALETTE.length]),
-          })),
-        },
-        options: {
-          scales: {
-            x: { stacked: true },
-            y: {
-              stacked: true,
-              ticks: { precision: 0 },
-              title: { display: true, text: ctx.t("ex.sets") },
-            },
-          },
-        },
-      },
-      260,
-    );
+    const rows = names.map((name) => ({ label: name, values: sets[name] }));
+    // no movement with a set: a grid of only a 0 total row would say "0 sets"
+    if (rows.length === 0)
+      return ctx.empty(el, noSetsText(ctx, "ex.noSetsWeeks") ?? ctx.t("sp.noSetsDone"));
+    append(el, ...setsGrid(ctx, ctx.t("sp.label"), rows, ctx.weeks, 12, ctx.t("pc.total")));
     noSets(el, ctx, "ex.noSetsWeeks");
   },
 });
+
+/** The most sets in a cell, 1 at least: the top colour step. */
+const top = (values: (number | null)[]) => Math.max(1, ...values.map((v) => v ?? 0));
+
+/** A number of sets: muscle groups count half sets. */
+const setsText = (ctx: Ctx, v: number) => ctx.fmt.num(v, Number.isInteger(v) ? 0 : 1);
+
+/**
+ * Sets as a row × week heat grid: one row each, its total at the end. A week that holds a session
+ * without sets is n/a, never 0. The numbers show in the cells up to `room` weeks.
+ */
+function setsGrid(
+  ctx: Ctx,
+  label: string,
+  rows: { label: string; values: (number | null)[] }[],
+  weeks: string[],
+  room: number,
+  foot?: string,
+) {
+  const each = weeks.length <= room;
+  const line = (r: { label: string; values: (number | null)[] }, max: number): HeatRow => ({
+    label: r.label,
+    total: setsText(ctx, sum(r.values)),
+    cells: r.values.map((v, i) => ({
+      level: v === null ? "na" : Math.ceil((4 * v) / max),
+      label: `${r.label} · ${weekLabel(ctx, weeks[i])}`,
+      value: v === null ? ctx.fmt.na : ctx.t("ex.setsN", { n: setsText(ctx, v) }),
+      text: each ? (v ? setsText(ctx, v) : "") : undefined,
+    })),
+  });
+  // the total of each week; a week with a gap in any row is a gap
+  const week = weeks.map((_, i) =>
+    rows.some((r) => r.values[i] === null) ? null : sum(rows.map((r) => r.values[i])),
+  );
+  return heatGrid(ctx, {
+    label,
+    color: "strengthTraining",
+    head: weekHeads(ctx, weeks, each),
+    focus: [0, weeks.length - 1],
+    rows: rows.map((r) => line(r, top(rows.flatMap((x) => x.values)))),
+    foot: foot === undefined ? undefined : line({ label: foot, values: week }, top(week)),
+  });
+}
 
 // a week that holds a session without sets is null: it adds nothing
 const sum = (v: (number | null)[]) => v.reduce<number>((s, x) => s + (x ?? 0), 0);
@@ -124,6 +143,22 @@ register({
       },
       Math.max(160, groups.length * 26),
     );
+    // the weeks of each group, folded: the last 12 at most, the numbers in the cells up to 6
+    const recent = ctx.weeks.slice(-12);
+    const rows = calc.MUSCLE_GROUPS.flatMap((g) => {
+      const values = (sets[g] ?? []).slice(-recent.length);
+      return values.some((v) => v) ? [{ label: t(mg(g)), values }] : [];
+    });
+    if (rows.length > 0)
+      append(
+        el,
+        h(
+          "details",
+          { class: "more-details" },
+          h("summary", {}, t("mb.weeks")),
+          ...setsGrid(ctx, t("mb.weeksLabel"), rows, recent, 6).filter((x) => x !== false),
+        ),
+      );
     append(el, note(t("mb.note")));
     noSets(el, ctx, "ex.noSetsWeeks");
   },
