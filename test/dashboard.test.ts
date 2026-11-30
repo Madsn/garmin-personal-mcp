@@ -47,6 +47,23 @@ const FROM = "2026-08-03";
 const TO = "2026-10-26";
 const ranges = (r: [string, string][]) => r.map(([a, b]) => `${a}..${b}`);
 
+/** A synthetic activity with a body battery value. */
+const batteryRow = (id: number) => ({
+  id,
+  name: "Run",
+  avgHR: 150,
+  hrZonesSec: [1, 2, 3, 4, 5],
+  bodyBatteryDelta: -12,
+});
+/** Both lists of a page, with a body battery value in each row. */
+const batteryInput = () => ({
+  activities: [batteryRow(1), batteryRow(2)],
+  previousActivities: [batteryRow(3)],
+});
+/** The rows of both lists of a filtered page. */
+const batteryRows = (out: { activities?: unknown; previousActivities?: unknown }) =>
+  [out.activities, out.previousActivities].flatMap((l) => l as Record<string, unknown>[]);
+
 describe("toFetch and covered", () => {
   it("fetches the whole range when the cache is empty", () => {
     expect(ranges(toFetch(undefined, undefined, FROM, TO))).toEqual(["2026-08-03..2026-10-26"]);
@@ -2139,6 +2156,36 @@ describe("getDashboardData", () => {
       const out = await get();
       expect(out.sync.failedSections).toContain("units");
       expect(out).toMatchObject({ units: "statute_us", locale: "pt-BR" });
+    });
+  });
+
+  describe("filterData and the body battery of an activity", () => {
+    it("leaves the body battery out of both lists when recovery is excluded, and keeps the workout data", () => {
+      const out = filterData(batteryInput(), { exclude: ["recovery"] });
+      expect(batteryRows(out)).toHaveLength(3);
+      for (const a of batteryRows(out)) {
+        expect("bodyBatteryDelta" in a).toBe(false);
+        expect(a).toMatchObject({ name: "Run", avgHR: 150, hrZonesSec: [1, 2, 3, 4, 5] });
+      }
+    });
+
+    it("keeps the body battery when only the names are excluded, and drops both when both are", () => {
+      for (const a of batteryRows(filterData(batteryInput(), { exclude: ["names"] }))) {
+        expect(a).toMatchObject({ bodyBatteryDelta: -12 });
+        expect("name" in a).toBe(false);
+      }
+      for (const a of batteryRows(filterData(batteryInput(), { exclude: ["names", "recovery"] }))) {
+        expect("bodyBatteryDelta" in a).toBe(false);
+        expect("name" in a).toBe(false);
+      }
+    });
+
+    it("keeps the body battery without an exclude, and does not change the input", () => {
+      const data = batteryInput();
+      const before = structuredClone(data);
+      for (const a of batteryRows(filterData(data, {}))) expect(a.bodyBatteryDelta).toBe(-12);
+      filterData(data, { exclude: ["recovery", "names"] });
+      expect(data).toEqual(before);
     });
   });
 

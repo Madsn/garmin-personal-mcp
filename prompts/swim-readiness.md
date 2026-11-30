@@ -6,8 +6,10 @@ Event: {{event}}.
 1. Call `writeDashboard` with `preview` = true and `weeks` = 12. It writes no page file and returns
    the `digest`: the swims (`swims`), the load of the last 7 and 28 days (`load`), HRV (`hrvLast14`)
    and sleep (`recovery`). Quote the digest numbers instead of your own sums. Do not call
-   `getDashboardData`: its whole result is too large for this check. When the digest has no `swims`,
-   say that the 12 weeks and this week have no swim, and show each swim value below as "n/a".
+   `getDashboardData`: its whole result is too large for this check. When `settings.sports` is
+   there and lacks `swimming`, say that the dashboard leaves out swimming, which this check needs,
+   and stop. When the digest has no `swims`, say that the 12 weeks and this week have no swim, and
+   show each swim value below as "n/a".
 
 Then answer in chat, in this order:
 
@@ -26,13 +28,18 @@ Then answer in chat, in this order:
   close together.
 - **CSS**: {{css}}
 - **Load and recovery**: the load of the last 7 days against the weekly average of the last 28
-  (`load.acuteToChronic`: all sports, not only swims). If it is null, write "n/a". Garmin's 7-day HRV
-  average (`weeklyAvg`) of the last night against the one 7 nights before, from `hrvLast14`; the
-  average sleep hours and score of the last 7 nights, from `recovery` (your own average: say so).
+  (`load.acuteToChronic`: all sports, not only swims). If it is null, write "n/a". When
+  `settings.sports` is there, say that the load counts only the sports that the page keeps.
+  Garmin's 7-day HRV average (`weeklyAvg`) of the last night against the one 7 nights before, from
+  `hrvLast14`; the average sleep hours and score of the last 7 nights, from `recovery` (your own
+  average: say so).
+  When `settings.exclude` has `recovery`, leave out the HRV and sleep.
 - **Verdict**: 2 or 3 sentences: are the training and the longest swim enough for the event, and
   what to do with the days left. Base each sentence on a number above, and say that it is your
   judgement. Give no predicted time: this check has no swim prediction.
 
 Every number comes from a tool result or from the sums that this prompt gives or asks for. **Never
 invent or estimate a missing value**: a missing value or a failed call shows as "n/a". If a call
-fails, say which one and why in one line. Do not create or change a dashboard.
+fails, say which one and why in one line. Apart from that, do not mention the data or the sports
+that the `settings` of the reply exclude, also where a rule above names a missing value. Do not
+create or change a dashboard.

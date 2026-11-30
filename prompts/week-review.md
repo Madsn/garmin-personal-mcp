@@ -16,7 +16,8 @@ Then answer in chat, in this order, short:
 
 - **The week**: a table with the week of `{{week}}` and the up to 4 weeks before it, newest first:
   sessions, hours, km, run km and load. A null `load` is "n/a". When `estimatedLoads` is more than
-  0, say that some loads of that week are estimates from heart rate.
+  0, say that some loads of that week are estimates from heart rate. When `settings.sports` is there
+  and lacks `running`, leave out the run km column.
 - **Against the weeks before**: how the week's load and hours compare with the mean of the weeks
   before it in the table, as a percent. Without an earlier week or with a null load, write "n/a".
   Then the page's load ramp of the week (`rampPct`): its load against the week before, in %. A
@@ -39,6 +40,7 @@ Then answer in chat, in this order, short:
   since `digest.period.start` only: an older, faster run can sit before that date, so name each one
   "best since" that date, never a personal record. A null `previous` means no earlier effort of
   that distance since that date, not a first ever. Without such an entry, write "none".
+  When `settings.sports` is there and lacks `running`, leave out this part.
 - **Strength plan**: the exercises hit and missed in the strength sessions of the week of
   `{{week}}`, from its key in `strengthPlan.weeks`. These count only the sessions done: a planned
   session that was skipped leaves no file and is not seen, so never read "all hit" as "every planned
@@ -46,7 +48,7 @@ Then answer in chat, in this order, short:
   each with its misses of its sessions and the reason (`sets`: too few sets, `reps`: reps under the
   plan); an empty list is "none". A week without a key is "no planned strength session", and a null
   week is "n/a" (sets not read). Without `strengthPlan`, write "no planned strength session" in one
-  line.
+  line. When `settings.sports` is there and lacks `strengthTraining`, leave out this part.
 - **Run plan**: the laps on the planned target (hit) and off it (miss) in the runs of the week of
   `{{week}}`, from its key in `runPlan.weeks`. These count only the runs whose laps the page read: a
   planned run that was skipped leaves no file and is not seen. Then the drills that miss most in the
@@ -57,6 +59,7 @@ Then answer in chat, in this order, short:
   `runPlan.unread` is above 0, add one sentence: the page setting `workouts` reads the laps of the
   runs whose workout name repeats. A week without a key is "no planned run with a target", and a
   null week is "n/a" (laps not read). Without `runPlan`, write "no run" in one line.
+  When `settings.sports` is there and lacks `running`, leave out this part.
 - **Coach note**: 2 or 3 sentences: what the week did well, and what to change next week. Base each
   sentence on a number above. Do not mention the data or the sports that the `settings` of the
   reply exclude.

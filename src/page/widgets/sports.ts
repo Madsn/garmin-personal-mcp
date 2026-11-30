@@ -85,19 +85,27 @@ register({
       },
       200,
     );
+    // the column follows the data: a page without body battery values has no such column
+    const battery = ctx.activities.some((a) => num(a.bodyBatteryDelta) !== undefined);
     append(
       el,
       ...sessionTable(
         ctx,
-        [t("col.date"), t("col.name"), t("wd.steps"), t("form.cadence"), t("wd.battery")],
+        [
+          t("col.date"),
+          t("col.name"),
+          t("wd.steps"),
+          t("form.cadence"),
+          ...(battery ? [t("wd.battery")] : []),
+        ],
         ctx.activities.map((a) => [
           fmt.day(day(a)),
           a.name ?? "",
           fmt.num(num(a.steps)),
           fmt.num(num(a.cadenceSpm)),
-          fmt.num(num(a.bodyBatteryDelta)),
+          ...(battery ? [fmt.num(num(a.bodyBatteryDelta))] : []),
         ]),
-        [2, 3, 4],
+        battery ? [2, 3, 4] : [2, 3],
       ),
     );
   },

@@ -9,7 +9,8 @@ Race: {{race}}.
    drift (`longRuns`), the longest run (`longestRun`), the race predictions (`racePredictions`), HRV
    (`hrvLast14`) and sleep (`recovery`). Quote the digest numbers
    instead of your own sums. Do not call `getDashboardData`: its whole result is too large for this
-   check.
+   check. When `settings.sports` is there and lacks `running`, say that the dashboard leaves out
+   running, which this check needs, and stop.
 
 Then answer in chat, in this order:
 
@@ -29,15 +30,18 @@ Then answer in chat, in this order:
 - **Load and taper**: the load of the last 7 days against the weekly average of the last 28
   (`load.acuteToChronic`). If it is null, write "n/a": the data has fewer than 28 days, or no
   load. In the last 2 weeks before a race the load should drop: say if it does, or how to use the
-  days left.
+  days left. When `settings.sports` is there, say that the load counts only the sports that the
+  page keeps.
 - **Prediction**: the predicted race times of `racePredictions`. The first row is the estimate;
   show the others too. {{goalLine}}
 - **Recovery**: Garmin's 7-day HRV average (`weeklyAvg`) of the last night against the one 7 nights
   before, from `hrvLast14`; the average sleep hours and score of the last 7 nights, from `recovery`
-  (your own average: say so).
+  (your own average: say so). When `settings.exclude` has `recovery`, leave out the HRV and sleep.
 - **Race plan**: the target pace for each quarter of the race, for an even or slightly negative
   split, {{planFrom}}.
 
 Every number comes from a tool result or from the averages that this prompt asks for. **Never
 invent or estimate a missing value**: a missing value or a failed call shows as "n/a". If a call
-fails, say which one and why in one line. Do not create or change a dashboard.
+fails, say which one and why in one line. Apart from that, do not mention the data or the sports
+that the `settings` of the reply exclude, also where a rule above names a missing value. Do not
+create or change a dashboard.

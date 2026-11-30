@@ -2211,6 +2211,20 @@ async function customTable(config: string): Promise<(string | null)[][]> {
   return body;
 }
 
+/** The header and body cells of the visible session table of the Walk board. */
+const walkTable = async (file: string) => {
+  const { page, errors } = await open(browser, file, { hash: "#walking" });
+  const sel = "[data-id=walkDetails] table.data:not(.sr-only table)";
+  const head = await page.$$eval(`${sel} > thead th`, (ths) => ths.map((c) => c.textContent));
+  const numeric = await page.$$eval(`${sel} > thead th`, (ths) =>
+    ths.flatMap((c, i) => (c.classList.contains("num") ? [i] : [])),
+  );
+  const body = await page.$$eval(`${sel} > tbody tr`, (trs) =>
+    trs.map((r) => [...r.children].map((c) => c.textContent)),
+  );
+  return { head, numeric, body, errors };
+};
+
 describe("chart table", () => {
   it("shows a bedtime as the clock time of the chart", async () => {
     const { page, errors } = await open(browser, pageFile(), { hash: "#recovery" });
@@ -2225,6 +2239,61 @@ describe("chart table", () => {
     expect(weeks.find((r) => r[0] === "Oct 19")).toEqual(["Oct 19", "9:35", "98"]);
     expect(weeks.find((r) => r[0] === "Aug 10")).toEqual(["Aug 10", "", ""]);
     expect(errors).toEqual([]);
+  });
+
+  describe("walk table battery column", () => {
+    const walks = (data as { activities: { type?: string; bodyBatteryDelta?: number }[] })
+      .activities;
+
+    it("leaves the column out of a page that excludes recovery", async () => {
+      const file = pageFile({ settings: { exclude: ["recovery"] } });
+      // the data block of this page holds walks, and none of them has a body battery value
+      const text = readFileSync(file, "utf8");
+      const json = text.split("/* garmin-data:start */")[1].split("/* garmin-data:end */")[0];
+      const held = (JSON.parse(json) as typeof data).activities.filter(
+        (a: { type?: string }) => a.type === "walking",
+      );
+      expect(held.length).toBeGreaterThan(0);
+      for (const a of held) expect(a).not.toHaveProperty("bodyBatteryDelta");
+      const { head, numeric, body, errors } = await walkTable(file);
+      expect(head).not.toContain("Body battery change");
+      expect(head).toHaveLength(4);
+      expect(numeric).toEqual([2, 3]);
+      expect(body.length).toBeGreaterThan(0);
+      for (const r of body) expect(r).toHaveLength(4);
+      expect(errors).toEqual([]);
+    });
+
+    it("shows the column when the walks have a value", async () => {
+      const { head, numeric, body, errors } = await walkTable(pageFile());
+      expect(head).toContain("Body battery change");
+      expect(numeric).toEqual([2, 3, 4]);
+      expect(body.length).toBeGreaterThan(0);
+      for (const r of body) expect(r).toHaveLength(5);
+      expect(errors).toEqual([]);
+    });
+
+    it("shows the column with n/a for a walk that has no value when another has one", async () => {
+      let first = true;
+      const mixed = {
+        ...data,
+        activities: walks.map((a) => {
+          if (a.type !== "walking") return a;
+          const { bodyBatteryDelta: _b, ...rest } = a;
+          if (!first) return rest;
+          first = false;
+          return a;
+        }),
+      };
+      const { head, body, errors } = await walkTable(pageFile({ data: mixed }));
+      expect(head).toContain("Body battery change");
+      const cells = body.map((r) => r[4]);
+      // a walk without a value shows the "n/a" of fmt.na
+      expect(cells.filter((c) => c !== "n/a")).toHaveLength(1);
+      expect(cells.filter((c) => c === "n/a").length).toBeGreaterThan(0);
+      expect(cells.length).toBeGreaterThan(1);
+      expect(errors).toEqual([]);
+    });
   });
 
   it("writes the numbers in the language of the page", async () => {

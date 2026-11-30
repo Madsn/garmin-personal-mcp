@@ -499,7 +499,10 @@ export function filterData(data: Json, s: Settings): Json {
       .filter((a) => !s.sports || s.sports.includes(groupOf(a as Activity)))
       .map((a) => {
         // an error text can hold a local path: it stays out of a page that can be shared
-        const { detailError: _error, ...kept } = a;
+        const { detailError: _error, ...own } = a;
+        // the body battery is recovery data: a page that leaves recovery out holds none of it
+        const { bodyBatteryDelta: _battery, ...noBattery } = own;
+        const kept = no.has("recovery") ? noBattery : own;
         if (!no.has("names")) return kept;
         const { name: _, ...rest } = kept;
         return rest;

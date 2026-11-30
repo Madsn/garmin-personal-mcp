@@ -1343,6 +1343,25 @@ describe("coach prompts", () => {
     expect(text.includes("{{")).toBe(false);
   });
 
+  it("race-readiness follows the sports and exclude settings of the page", async () => {
+    const text = (await render("race-readiness", { date: "2026-11-15" })).replace(/\s+/g, " ");
+    const stop =
+      "When `settings.sports` is there and lacks `running`, say that the dashboard leaves out running, which this check needs, and stop.";
+    expect(text).toContain(stop);
+    expect(text.indexOf(stop)).toBeLessThan(text.indexOf("Then answer in chat"));
+    const load = text.slice(text.indexOf("- **Load and taper**"), text.indexOf("- **Prediction**"));
+    expect(load).toContain(
+      "When `settings.sports` is there, say that the load counts only the sports that the page keeps.",
+    );
+    const recovery = text.slice(text.indexOf("- **Recovery**"), text.indexOf("- **Race plan**"));
+    expect(recovery).toContain(
+      "When `settings.exclude` has `recovery`, leave out the HRV and sleep.",
+    );
+    expect(text).toContain(
+      "Apart from that, do not mention the data or the sports that the `settings` of the reply exclude, also where a rule above names a missing value. Do not create or change a dashboard.",
+    );
+  });
+
   it("quotes the digest's aerobic efficiency in the training block", async () => {
     const text = (await render("race-readiness", { date: "2026-11-15" })).replace(/\s+/g, " ");
     const block = text.slice(
@@ -1455,6 +1474,23 @@ describe("coach prompts", () => {
     );
   });
 
+  it("week-review leaves out the parts of the sports that the page leaves out", async () => {
+    const text = (await render("week-review")).replace(/\s+/g, " ");
+    const part = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to));
+    expect(part("- **The week**", "- **Against the weeks before**")).toContain(
+      "When `settings.sports` is there and lacks `running`, leave out the run km column.",
+    );
+    expect(part("- **New bests**", "- **Strength plan**")).toContain(
+      "When `settings.sports` is there and lacks `running`, leave out this part.",
+    );
+    expect(part("- **Strength plan**", "- **Run plan**")).toContain(
+      "When `settings.sports` is there and lacks `strengthTraining`, leave out this part.",
+    );
+    expect(part("- **Run plan**", "- **Coach note**")).toContain(
+      "When `settings.sports` is there and lacks `running`, leave out this part.",
+    );
+  });
+
   it("week-review names the warning-sign days of the reviewed week after Now", async () => {
     const text = (await render("week-review")).replace(/\s+/g, " ");
     const now = text.indexOf("- **Now**");
@@ -1505,7 +1541,7 @@ describe("coach prompts", () => {
     const text = (await render("week-review")).replace(/\s+/g, " ");
     const part = text.slice(text.indexOf("- **New bests**"), text.indexOf("- **Strength plan**"));
     expect(part).toBe(
-      '- **New bests**: the run bests of the week of `2026-10-19`: each entry of `recordProgression` with a date in that week, with the distance, the time and the `previous` time it beat. These are bests since `digest.period.start` only: an older, faster run can sit before that date, so name each one "best since" that date, never a personal record. A null `previous` means no earlier effort of that distance since that date, not a first ever. Without such an entry, write "none". ',
+      '- **New bests**: the run bests of the week of `2026-10-19`: each entry of `recordProgression` with a date in that week, with the distance, the time and the `previous` time it beat. These are bests since `digest.period.start` only: an older, faster run can sit before that date, so name each one "best since" that date, never a personal record. A null `previous` means no earlier effort of that distance since that date, not a first ever. Without such an entry, write "none". When `settings.sports` is there and lacks `running`, leave out this part. ',
     );
   });
 
@@ -1513,7 +1549,7 @@ describe("coach prompts", () => {
     const text = (await render("week-review")).replace(/\s+/g, " ");
     const part = text.slice(text.indexOf("- **Strength plan**"), text.indexOf("- **Run plan**"));
     expect(part).toBe(
-      '- **Strength plan**: the exercises hit and missed in the strength sessions of the week of `2026-10-19`, from its key in `strengthPlan.weeks`. These count only the sessions done: a planned session that was skipped leaves no file and is not seen, so never read "all hit" as "every planned session done". Then the exercises that miss most in the page period (`strengthPlan.mostMissed`), each with its misses of its sessions and the reason (`sets`: too few sets, `reps`: reps under the plan); an empty list is "none". A week without a key is "no planned strength session", and a null week is "n/a" (sets not read). Without `strengthPlan`, write "no planned strength session" in one line. ',
+      '- **Strength plan**: the exercises hit and missed in the strength sessions of the week of `2026-10-19`, from its key in `strengthPlan.weeks`. These count only the sessions done: a planned session that was skipped leaves no file and is not seen, so never read "all hit" as "every planned session done". Then the exercises that miss most in the page period (`strengthPlan.mostMissed`), each with its misses of its sessions and the reason (`sets`: too few sets, `reps`: reps under the plan); an empty list is "none". A week without a key is "no planned strength session", and a null week is "n/a" (sets not read). Without `strengthPlan`, write "no planned strength session" in one line. When `settings.sports` is there and lacks `strengthTraining`, leave out this part. ',
     );
   });
 
@@ -1521,7 +1557,7 @@ describe("coach prompts", () => {
     const text = (await render("week-review")).replace(/\s+/g, " ");
     const part = text.slice(text.indexOf("- **Run plan**"), text.indexOf("- **Coach note**"));
     expect(part).toBe(
-      '- **Run plan**: the laps on the planned target (hit) and off it (miss) in the runs of the week of `2026-10-19`, from its key in `runPlan.weeks`. These count only the runs whose laps the page read: a planned run that was skipped leaves no file and is not seen. Then the drills that miss most in the page period (`runPlan.mostMissed`), each with its workout, its target type, its misses of its laps, and how many laps were under (`low`) and over (`high`) the range; for a pace, under is faster. An empty list is "none". Then the planned runs with no target to check (`runPlan.untargeted`), and "N of M runs not read" with `runPlan.unread` and `runPlan.runs`. When `runPlan.unread` is above 0, add one sentence: the page setting `workouts` reads the laps of the runs whose workout name repeats. A week without a key is "no planned run with a target", and a null week is "n/a" (laps not read). Without `runPlan`, write "no run" in one line. ',
+      '- **Run plan**: the laps on the planned target (hit) and off it (miss) in the runs of the week of `2026-10-19`, from its key in `runPlan.weeks`. These count only the runs whose laps the page read: a planned run that was skipped leaves no file and is not seen. Then the drills that miss most in the page period (`runPlan.mostMissed`), each with its workout, its target type, its misses of its laps, and how many laps were under (`low`) and over (`high`) the range; for a pace, under is faster. An empty list is "none". Then the planned runs with no target to check (`runPlan.untargeted`), and "N of M runs not read" with `runPlan.unread` and `runPlan.runs`. When `runPlan.unread` is above 0, add one sentence: the page setting `workouts` reads the laps of the runs whose workout name repeats. A week without a key is "no planned run with a target", and a null week is "n/a" (laps not read). Without `runPlan`, write "no run" in one line. When `settings.sports` is there and lacks `running`, leave out this part. ',
     );
   });
 
@@ -1722,6 +1758,27 @@ describe("coach prompts", () => {
         'For the pool, `swims.poolTrend`: the pace and strokes per length of the last `comparedSwims` swims against as many before them, in one pool length (`poolLengthM`). `swims` is the number of swims of that pool length since `from`, the date of the first of them; `left` is the other swims (open water, another pool length, or no strokes). A `null` comparison is "n/a": too few swims, or too close together.',
       );
       expect(text.includes("{{")).toBe(false);
+    });
+
+    it("follows the sports and exclude settings of the page", async () => {
+      const text = (await check("")).replace(/\s+/g, " ");
+      const stop =
+        "When `settings.sports` is there and lacks `swimming`, say that the dashboard leaves out swimming, which this check needs, and stop.";
+      expect(text).toContain(stop);
+      expect(text.indexOf(stop)).toBeLessThan(text.indexOf("When the digest has no `swims`"));
+      const load = text.slice(
+        text.indexOf("- **Load and recovery**"),
+        text.indexOf("- **Verdict**"),
+      );
+      expect(load).toContain(
+        "When `settings.sports` is there, say that the load counts only the sports that the page keeps.",
+      );
+      expect(load).toContain(
+        "When `settings.exclude` has `recovery`, leave out the HRV and sleep.",
+      );
+      expect(text).toContain(
+        "Apart from that, do not mention the data or the sports that the `settings` of the reply exclude, also where a rule above names a missing value. Do not create or change a dashboard.",
+      );
     });
 
     it("computes CSS from the two test times, in either order", async () => {
