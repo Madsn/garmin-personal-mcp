@@ -794,6 +794,8 @@ describe("getYearReview", () => {
     save();
     garmin = [activity(7, "2025-05-05")];
     const { reply } = await review({ year: 2025 }, YES);
+    // 299 cached days with no session: the 365 days of 2025 count at that rate, 1 request, plus 1 for
+    // the last days
     expect(reply.fill).toEqual({ asked: "yes", estimate: 2, garminCalls: 2 });
     const ranges = api.getJson.mock.calls.map(([, q]) => [q.startDate, q.endDate]);
     expect(ranges).toEqual([
@@ -805,6 +807,17 @@ describe("getYearReview", () => {
       activitiesFrom: "2025-01-01",
       activitiesTo: "2026-10-26",
     });
+  });
+
+  it("fetches an old year for a user with a long cache and few sessions", async () => {
+    // 146 sessions in 365 days: 0.4 a day
+    const activities = byId(
+      ...Array.from({ length: 146 }, (_, i) => row(i, addDays("2025-10-27", Math.floor(i * 2.5)))),
+    );
+    save({ activitiesFrom: "2025-10-27", activitiesTo: "2026-10-26", activities });
+    const { reply } = await review({ year: 2020 }, YES);
+    // 2020-01-01 to 2025-10-26 is 2126 days: 850.4 sessions, 9 requests, plus 1 for the last days
+    expect(reply.fill).toMatchObject({ asked: "yes", estimate: 10 });
   });
 
   it("needs no fill for an earlier year that the cache holds, also when today is missing", async () => {

@@ -57,6 +57,8 @@ const REFRESH_DAYS = 14;
 const SUMMARY = 3;
 /** The most search requests of one fillActivities call. */
 export const FILL_CAP = 20;
+/** The fewest cached days that give a session rate for other days: fewer can be a new cache or a pause. */
+const RATE_DAYS = 28;
 
 /** What one getDashboardData call counts. */
 interface Sync {
@@ -383,8 +385,12 @@ export class GarminDashboard {
     const byDate = objectAt(cache, "recovery");
     const refreshFrom = recoveryRefreshFrom(date(cache.recoveryTo), to);
     const needed: string[] = [];
-    for (let day = from; day <= to; day = addDays(day, 1)) {
-      if (!(day in byDate) || day >= refreshFrom) needed.push(day);
+    // days before `from` that have a row: after this sync they count as covered (see toFetch)
+    const first = refreshFrom < from ? refreshFrom : from;
+    for (let day = first; day <= to; day = addDays(day, 1)) {
+      const missing = day >= from && !(day in byDate);
+      const recent = day >= refreshFrom && (day >= from || day in byDate);
+      if (missing || recent) needed.push(day);
     }
     const recentFrom = addDays(to, -(RECOVERY_DAYS - 1));
     const failedDays: string[] = [];
@@ -667,16 +673,26 @@ export function covered(
 
 /**
  * About how many search requests a sync of [from, to] needs with the days of `held` in the cache, at
- * `rate` sessions a day.
+ * `rate` sessions a day. `known` (default `held`) is the range the rate is known for: a day outside it
+ * counts `other` sessions (default `rate`). An outdated cache passes `held` null and its range as `known`.
  */
 export function searchRequests(
   held: DayRange | null,
   rate: number,
   from: string,
   to: string,
+  { other = rate, known = held }: { other?: number; known?: DayRange | null } = {},
 ): number {
   return toFetch(held?.from, held?.to, from, to)
-    .map(([a, b]) => Math.max(1, Math.ceil((daysIn(a, b) * rate) / SEARCH_PAGE)))
+    .map(([a, b]) => {
+      const inside = known
+        ? Math.max(0, daysIn(a > known.from ? a : known.from, b < known.to ? b : known.to))
+        : 0;
+      return Math.max(
+        1,
+        Math.ceil((inside * rate + (daysIn(a, b) - inside) * other) / SEARCH_PAGE),
+      );
+    })
     .reduce((sum, n) => sum + n, 0);
 }
 
@@ -693,8 +709,9 @@ interface FillPlan {
 /**
  * A fill of [from, to] that keeps the earlier cached days when that needs at most FILL_CAP requests: it
  * starts at the first of them. A sync drops all rows of an outdated cache, and the cache covers one range,
- * so a start at `from` can lose them. The estimate takes the sessions of each cached day, or 1 a day
- * without cached days. The days of a gap count at least 1 a day: the cached days before it can be few.
+ * so a start at `from` can lose them. The estimate takes the sessions of each cached day. The other days
+ * count at that rate when the cache holds RATE_DAYS days or more, else at least 1 a day: a short cache
+ * can be a new one or a pause. The days of a gap count at least 1 a day too, also the cached ones.
  * The estimate can be too low: without `tryKeep`, it does not keep them when a start at `from` can drop them.
  */
 function fillPlan(cache: Json, from: string, to: string, tryKeep: boolean): FillPlan {
@@ -703,17 +720,26 @@ function fillPlan(cache: Json, from: string, to: string, tryKeep: boolean): Fill
     ? activitiesBetween(cache, held.from, held.to).length / daysIn(held.from, held.to)
     : 1;
   const old = outdated(cache);
-  const plan = (start: string, drops: DayRange | null, perDay: number): FillPlan => ({
+  const plan = (
+    start: string,
+    drops: DayRange | null,
+    inside: number,
+    other: number,
+  ): FillPlan => ({
     start,
-    requests: searchRequests(old ? null : held, perDay, start, to),
+    requests: searchRequests(old ? null : held, inside, start, to, { other, known: held }),
     drops,
   });
-  if (!held || held.from >= from) return plan(from, null, rate);
+  const floor = Math.max(1, rate);
+  // a short cache can be a new one or a pause: its rate says nothing about other days
+  const other = held && daysIn(held.from, held.to) >= RATE_DAYS ? rate : floor;
+  if (!held || held.from >= from) return plan(from, null, rate, other);
   const gap = addDays(held.to, 1) < from;
-  const perDay = gap ? Math.max(1, rate) : rate;
-  const keep = plan(held.from, null, perDay);
+  const inside = gap ? floor : rate;
+  const outside = gap ? floor : other;
+  const keep = plan(held.from, null, inside, outside);
   if ((tryKeep && keep.requests <= FILL_CAP) || (!old && !gap)) return keep;
-  return plan(from, { from: held.from, to: gap ? held.to : addDays(from, -1) }, perDay);
+  return plan(from, { from: held.from, to: gap ? held.to : addDays(from, -1) }, inside, outside);
 }
 
 /** The plan of the next fill: a mark of other days, or a wrong one, does not count. */
