@@ -47,18 +47,25 @@ afterAll(async () => {
   server?.close();
 });
 
-/** The site in a new context; `errors` collects the page errors. */
+const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+
+/** The site in a new context; `errors` collects the page errors, `aborted` the font requests. */
 async function site(
   options: BrowserContextOptions = {},
   path = "",
-): Promise<{ page: Page; errors: string[] }> {
+): Promise<{ page: Page; errors: string[]; aborted: string[] }> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
+  // the tests need no network: the web fonts of the real site are not loaded
+  const aborted: string[] = [];
+  await context.route(FONT_HOSTS, (route) => {
+    aborted.push(route.request().url());
+    return route.abort();
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // "load", not "networkidle": the web fonts come from Google and may be slow
   await page.goto(`${base}${path}`, { waitUntil: "load" });
-  return { page, errors };
+  return { page, errors, aborted };
 }
 
 /** The WCAG 2.2 AA problems that axe finds on the page now. */
@@ -83,6 +90,17 @@ const background = (page: Page) =>
 const WHITE = "rgb(255, 255, 255)";
 const DARK = "rgb(14, 18, 23)";
 
+describe("site test setup", () => {
+  it("does not load the web fonts from the network", async () => {
+    const { page, errors, aborted } = await site();
+    // the page asks for the fonts of Google, and the helper answers each request with an abort
+    expect(aborted.length).toBeGreaterThan(0);
+    expect(aborted.every((u) => FONT_HOSTS.test(u))).toBe(true);
+    expect(await page.evaluate(() => document.fonts.status)).toBe("loaded");
+    expect(errors).toEqual([]);
+  });
+});
+
 describe("site accessibility", () => {
   for (const colorScheme of ["light", "dark"] as const) {
     it(`has no WCAG 2.2 AA problem in ${colorScheme} mode, on a desktop and on a phone with the menu open`, async () => {
@@ -106,7 +124,7 @@ describe("site accessibility", () => {
 
   it("does not scroll sideways from a small phone to a desktop", async () => {
     const { page } = await site();
-    for (const width of [320, 375, 390, 430, 768, 1100, 1280, 1440]) {
+    for (const width of [320, 375, 390, 430, 721, 745, 768, 1100, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect([width, await page.evaluate(() => document.documentElement.scrollWidth)]).toEqual([
         width,
@@ -133,7 +151,7 @@ describe("what's new page", () => {
 
   it("does not scroll sideways from a small phone to a desktop", async () => {
     const { page } = await site({}, WHATS_NEW);
-    for (const width of [320, 375, 390, 430, 768, 1000, 1100, 1280, 1440]) {
+    for (const width of [320, 375, 390, 430, 721, 745, 768, 1000, 1100, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect([width, await page.evaluate(() => document.documentElement.scrollWidth)]).toEqual([
         width,
@@ -429,6 +447,22 @@ describe("site sections", () => {
     expect(errors).toEqual([]);
   });
 
+  it("shows a still image with reduced motion and the GIF otherwise", async () => {
+    for (const [reducedMotion, name] of [
+      ["reduce", "dashboard.webp"],
+      ["no-preference", "dashboard.gif"],
+    ] as const) {
+      const { page, errors } = await site({ reducedMotion });
+      const img = page.locator("#v-file img");
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => img.evaluate((i: HTMLImageElement) => i.currentSrc.split("/").pop()))
+        .toBe(name);
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1000);
+      expect(errors).toEqual([]);
+    }
+  });
+
   it("copies the install command and tells screen readers", async () => {
     const { page } = await site({ permissions: ["clipboard-read", "clipboard-write"] });
     await page.click(".install .copy");
@@ -441,6 +475,16 @@ describe("site sections", () => {
 });
 
 describe("site demo", () => {
+  it("has its own title, description and canonical link", async () => {
+    const html = readFileSync(join(ROOT, "demo/index.html"), "utf8");
+    expect(html).toContain("<title>Demo dashboard - garmin-personal-mcp</title>");
+    expect(html).toMatch(/<meta name="description" content="A demo of the training dashboard/);
+    expect(html).toMatch(/<link rel="canonical" href="https:\/\/[^"]+\/demo\/" \/>/);
+    const { page, errors } = await site();
+    await page.goto(`${base}demo/index.html`, { waitUntil: "load" });
+    expect(errors).toEqual([]);
+  });
+
   it("shows a page updated for a year: the workout trend has every session, with its form", async () => {
     const { page, errors } = await site();
     await page.goto(`${base}demo/index.html#running`, { waitUntil: "load" });

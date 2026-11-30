@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { facts, releases, render, renderWhatsNew, themeGroups } from "../scripts/build-site.mjs";
+import {
+  demoHead,
+  facts,
+  releases,
+  render,
+  renderWhatsNew,
+  themeGroups,
+} from "../scripts/build-site.mjs";
 import { gifIsCurrent, STAMP_FILE } from "../scripts/demo-stamp.mjs";
 import type { Activity } from "../src/analytics/calc";
 import { type YearSummary, yearSummary } from "../src/analytics/year";
@@ -139,6 +146,43 @@ describe("releases on the website", () => {
 
 const description = (html: string) => html.match(/<meta name="description" content="([^"]*)"/)![1];
 
+describe("demo page head", () => {
+  const vals = { url: "https://example.test/" } as Record<string, string>;
+  const page =
+    '<!doctype html><head><meta charset="utf-8"><title>Training + Recovery</title></head><body>x</body>';
+
+  it("replaces the title and adds a description and a canonical link, and keeps the rest", () => {
+    const out = demoHead(page, vals);
+    expect(out).toContain("<title>Demo dashboard - garmin-personal-mcp</title>");
+    expect(out).not.toContain("Training + Recovery");
+    expect(out).toContain(
+      '<meta name="description" content="A demo of the training dashboard that garmin-personal-mcp writes, with made-up data." />',
+    );
+    expect(out).toContain('<link rel="canonical" href="https://example.test/demo/" />');
+    expect(out.match(/<title>/g)).toHaveLength(1);
+    expect(out.match(/rel="canonical"/g)).toHaveLength(1);
+    expect(out.match(/name="description"/g)).toHaveLength(1);
+    expect(out.startsWith('<!doctype html><head><meta charset="utf-8"><title>')).toBe(true);
+    expect(out.endsWith("</head><body>x</body>")).toBe(true);
+  });
+
+  it("keeps a $& in a value literal", () => {
+    expect(demoHead(page, { url: "https://e.test/$&/" })).toContain(
+      'href="https://e.test/$&/demo/"',
+    );
+  });
+
+  it("throws when the head has no title or more than one", () => {
+    expect(() => demoHead("<head></head>", vals)).toThrow(/title/);
+    expect(() => demoHead("<title>a</title><title>b</title>", vals)).toThrow(/title/);
+  });
+
+  it("ignores a <title> text far in the page, in a data block", () => {
+    const big = `<head><title>T</title></head><script>${"x".repeat(3000)}"<title>"</script>`;
+    expect(() => demoHead(big, vals)).not.toThrow();
+  });
+});
+
 describe("what's new page", () => {
   const page = renderWhatsNew();
   const home = render();
@@ -214,7 +258,7 @@ describe("site facts", () => {
   const f = facts();
 
   it("has demo images recorded from the current page and demo data", () => {
-    // the README and the website show assets/dashboard.gif, the website also assets/dashboard-chat.webp:
+    // the README and the website show assets/dashboard.gif, the website also assets/dashboard.webp and assets/dashboard-chat.webp:
     // after a change to their inputs, run pnpm demo
     expect(gifIsCurrent(), `the demo images are stale: run pnpm demo (${STAMP_FILE})`).toBe(true);
   });
@@ -302,6 +346,12 @@ describe("site page", () => {
     // the footer: the version of package.json, linked to its release notes
     const release = `<a\\s+href="${f.repository}/releases/tag/v${f.pkg.version}"[^>]*>\\s*v${f.pkg.version}<span class="sr-only"> release notes \\(opens in a new tab\\)</span></a`;
     expect(page).toMatch(new RegExp(release.replace(/\./g, "\\.")));
+  });
+
+  it("shows a still image with reduced motion, and loads the GIF late", () => {
+    expect(page).toMatch(
+      /<picture>\s*<source\s+media="\(prefers-reduced-motion: reduce\)"\s+srcset="dashboard\.webp"\s+type="image\/webp"\s*\/?>\s*<img\s+src="dashboard\.gif"[^>]*\sloading="lazy"/,
+    );
   });
 
   it("is a whole document, and the preview is the head content and the body", () => {

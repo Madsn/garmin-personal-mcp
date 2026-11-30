@@ -191,7 +191,15 @@ execFileSync("magick", [
   "optimize",
   "assets/dashboard.gif",
 ]);
+execFileSync("magick", [
+  frames[0],
+  "-resize",
+  "1000x625",
+  "-quality",
+  "82",
+  "assets/dashboard.webp",
+]);
 writeFileSync(STAMP_FILE, `${demoStamp()}\n`);
 console.log(
-  `assets/dashboard.gif (${frames.length} frames), assets/dashboard-chat.webp and ${STAMP_FILE} written`,
+  `assets/dashboard.gif (${frames.length} frames), assets/dashboard.webp, assets/dashboard-chat.webp and ${STAMP_FILE} written`,
 );

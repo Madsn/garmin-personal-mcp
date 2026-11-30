@@ -30,3 +30,4 @@ export function values(f: Facts): Record<string, string>;
 export function releases(root: string, repository: string): Release[];
 export function render(options?: { root?: string; script?: string; preview?: boolean }): string;
 export function renderWhatsNew(options?: { root?: string; script?: string }): string;
+export function demoHead(html: string, vals: Record<string, string>): string;

@@ -332,6 +332,26 @@ export function renderWhatsNew({ root = ".", script = "" } = {}) {
   });
 }
 
+/**
+ * The demo page has the title, description and canonical link of its own. Only the start of the page
+ * is searched: the data block can hold the text `<title>`.
+ */
+export function demoHead(html, vals) {
+  const head = html.slice(0, 2000);
+  if (head.match(/<title>/g)?.length !== 1)
+    throw new Error("the demo page needs exactly one <title>");
+  const title = escapeHtml("Demo dashboard - garmin-personal-mcp");
+  const description = escapeHtml(
+    "A demo of the training dashboard that garmin-personal-mcp writes, with made-up data.",
+  );
+  const tags =
+    `<title>${title}</title>\n` +
+    `    <meta name="description" content="${description}" />\n` +
+    `    <link rel="canonical" href="${vals.url}demo/" />`;
+  // a function as the replacement: a `$&` in a value stays literal
+  return head.replace(/<title>[^<]*<\/title>/, () => tags) + html.slice(2000);
+}
+
 function main() {
   // a clean folder: nothing from an older build reaches the server
   for (const name of readdirSync(OUT))
@@ -357,12 +377,15 @@ function main() {
     );
   }
   copyFileSync("assets/dashboard.gif", `${OUT}/dashboard.gif`);
+  copyFileSync("assets/dashboard.webp", `${OUT}/dashboard.webp`);
   copyFileSync("assets/dashboard-chat.webp", `${OUT}/dashboard-chat.webp`);
   if (!existsSync("dist/dashboard.html"))
     throw new Error("the demo needs the dashboard template: run pnpm build first");
   // the demo script writes into dist-site/demo/ by default; the page needs only its HTML
   execFileSync("node", ["scripts/demo-dashboard.mjs"], { stdio: "ignore" });
   rmSync(`${OUT}/demo/demo-data.json`);
+  const demoFile = `${OUT}/demo/index.html`;
+  writeFileSync(demoFile, demoHead(read(demoFile), vals));
   console.log(
     `${OUT}/ written: index.html, whats-new.html, the public files and demo/${preview ? `; ${preview}` : ""}`,
   );

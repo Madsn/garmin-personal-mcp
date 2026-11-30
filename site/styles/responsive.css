@@ -146,6 +146,9 @@
 }
 /* icons only: one row of six equal tabs on phones and tablets in portrait */
 @media (max-width: 900px) {
+  .top nav {
+    gap: 20px;
+  }
   .tab span {
     display: none;
   }

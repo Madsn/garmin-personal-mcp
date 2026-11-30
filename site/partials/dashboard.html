@@ -20,12 +20,21 @@
         </div>
         <div class="view" role="tabpanel" id="v-file" aria-labelledby="t-file">
           <a class="shot-image" href="demo/index.html"
-            ><img
-              src="dashboard.gif"
-              width="800"
-              height="500"
-              alt="Open the demo dashboard: its boards, edit mode and themes"
-          /></a>
+            ><picture>
+              <source
+                media="(prefers-reduced-motion: reduce)"
+                srcset="dashboard.webp"
+                type="image/webp"
+              />
+              <img
+                src="dashboard.gif"
+                width="800"
+                height="500"
+                loading="lazy"
+                alt="Open the demo dashboard: its boards, edit mode and themes"
+              />
+            </picture>
+          </a>
           <div class="shot-bar">
             <span>The training dashboard, with demo data.</span>
             <a class="demo-go" href="demo/index.html"
