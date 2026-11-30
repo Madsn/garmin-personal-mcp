@@ -8,6 +8,8 @@
 // checks show SKIP: node-pty has a native part, so it is not a dev dependency of the project.
 // E2E_SECOND_USER makes a local account on Windows for the checks as another user. Only CI sets it:
 // never set it on your own computer.
+// E2E_SCHEDULE runs the scheduled job on Windows through cmd.exe and the real Task Scheduler. It makes
+// and deletes the task "garmin-personal-mcp refresh". Only CI sets it: never set it on your own computer.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -479,6 +481,143 @@ if (WINDOWS && process.env.E2E_SECOND_USER) {
     spawnSync("net", ["user", other, "/delete"]);
     rmSync(base, { recursive: true, force: true, maxRetries: 3 });
   }
+}
+
+// ---- on Windows, the scheduled job: the .cmd file through cmd.exe, and the real Task Scheduler
+const TASK = "garmin-personal-mcp refresh";
+const schtasks = (...args) => spawnSync("schtasks", args, { encoding: "utf8" });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+if (WINDOWS && process.env.E2E_SCHEDULE) {
+  const { home, env, keyFile } = newHome();
+  // a space, a % and letters outside ASCII: the job must keep each one
+  const dataDir = join(home, "José 100% 東京");
+  const stateFile = join(dataDir, "auto-refresh.json");
+  const page = join(dataDir, "garmin-dashboard.html");
+  const log = join(home, ".cache", "garmin-personal-mcp", "refresh.log");
+  const jobEnv = { ...env, GARMIN_DATA_DIR: dataDir, GARMIN_API_KEY_FILE: keyFile };
+  // the job must take its settings from the .cmd file, not from this environment
+  const bare = Object.fromEntries(
+    Object.entries(env).filter(([k]) => !k.toUpperCase().startsWith("GARMIN_")),
+  );
+  const safe = (s) => String(s).replaceAll(KEY, "***");
+
+  /** Runs the job file through cmd.exe as Task Scheduler does. Async: the fake Garmin lives in this process. */
+  const viaCmd = (script) =>
+    new Promise((done, fail) => {
+      // Two pairs of quotes: /s strips the outer pair, the inner pair keeps a path with spaces whole.
+      const p = spawn("cmd.exe", ["/d", "/s", "/c", `""${script}""`], {
+        env: bare,
+        windowsVerbatimArguments: true,
+      });
+      let out = "";
+      const timer = setTimeout(() => {
+        p.kill();
+        fail(new Error("timeout: the job through cmd.exe"));
+      }, 300_000);
+      p.stdout.on("data", (d) => (out += d));
+      p.stderr.on("data", (d) => (out += d));
+      p.on("error", (e) => {
+        clearTimeout(timer);
+        fail(e);
+      });
+      p.on("close", (code) => {
+        clearTimeout(timer);
+        done({ code, out });
+      });
+    });
+
+  /** The state file, read again each time: the job writes it in another process. */
+  const state = () => JSON.parse(readIfThere(stateFile) || "{}");
+  /** Makes a run due again: the schedule started 2 days ago, and no run is saved. */
+  const dueAgain = () => {
+    const { last: _last, lastOk: _lastOk, lastOkRun: _lastOkRun, ...rest } = state();
+    const since = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
+    writeFileSync(stateFile, JSON.stringify({ ...rest, since }, null, 2));
+  };
+
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    const setup = await run(["setup"], jobEnv, `${KEY}\n`);
+    check("schedule job: setup saves the key", setup.code === 0, safe(setup.all));
+    writeFileSync(page, "stub");
+    const set = await run(["schedule", "0 7 * * *"], jobEnv);
+    check("schedule job: schedule works", set.code === 0, safe(set.all));
+
+    // the file that the task starts, as the task says it; the console may change the letters of the
+    // path in the answer, so the file that the command names is checked, and the default is the fallback
+    const query = schtasks("/Query", "/TN", TASK, "/XML", "ONE");
+    check("schedule job: the task is in Task Scheduler", query.status === 0, safe(query.stderr));
+    const named = /<Command>(.*?)<\/Command>/s.exec(query.stdout)?.[1]?.trim();
+    const script = named && existsSync(named) ? named : join(dataDir, "auto-refresh.cmd");
+    check("schedule job: the .cmd file is there", existsSync(script), script);
+
+    // 1. the file through cmd.exe
+    dueAgain();
+    const direct = await viaCmd(script);
+    const text = readIfThere(log);
+    const last = state().last;
+    check("schedule job: cmd.exe runs the file to its end", last !== undefined, safe(direct.out));
+    check(
+      "schedule job: the exit code tells the run",
+      direct.code === (last?.failed?.length ? 1 : 0),
+      `exit ${direct.code}\n${safe(text)}`,
+    );
+    check(
+      "schedule job: the log has a run",
+      text !== "" && !text.includes("no run due"),
+      safe(text),
+    );
+    check(
+      "schedule job: the log names the page with its exact path",
+      text.includes(page),
+      safe(text),
+    );
+    check(
+      "schedule job: the job does not show the key",
+      !text.includes(KEY) && !direct.out.includes(KEY),
+    );
+
+    // 2. the real Task Scheduler
+    dueAgain();
+    rmSync(log, { force: true });
+    const started = schtasks("/Run", "/TN", TASK);
+    check(
+      "schedule job: Task Scheduler starts the task",
+      started.status === 0,
+      safe(started.stdout + started.stderr),
+    );
+    let ran;
+    for (let i = 0; i < 180 && !ran; i++) {
+      await sleep(500);
+      ran = state().last?.at;
+    }
+    check(
+      "schedule job: the task ran and saved its result",
+      ran !== undefined,
+      `${safe(schtasks("/Query", "/TN", TASK, "/V", "/FO", "LIST").stdout)}\n${safe(readIfThere(log))}`,
+    );
+    check(
+      "schedule job: the task log names the page",
+      readIfThere(log).includes(page),
+      safe(readIfThere(log)),
+    );
+
+    // 3. off
+    const off = await run(["schedule", "off"], jobEnv);
+    check("schedule job: off works", off.code === 0, safe(off.all));
+    check("schedule job: off removes the task", schtasks("/Query", "/TN", TASK).status !== 0);
+    check(
+      "schedule job: off removes the .cmd file and the task file",
+      !existsSync(script) && !existsSync(join(dataDir, "auto-refresh-task.xml")),
+    );
+  } catch (e) {
+    check("schedule job: the checks ran to their end", false, safe(e.message));
+  } finally {
+    // the task must not stay on the machine, also when a check threw
+    schtasks("/Delete", "/F", "/TN", TASK);
+  }
+} else if (WINDOWS) {
+  console.log("SKIP  schedule job: E2E_SCHEDULE is not set");
 }
 
 // ---- setup in a real terminal

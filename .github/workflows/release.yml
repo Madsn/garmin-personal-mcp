@@ -240,7 +240,8 @@ jobs:
       - name: End-to-end test
         shell: bash
         # E2E_SECOND_USER makes a local account on Windows: a runner is thrown away after the job
-        run: E2E_SECOND_USER=1 E2E_PTY="$RUNNER_TEMP/pty/node_modules/node-pty" pnpm test:e2e
+        # E2E_SCHEDULE makes a real scheduled task on Windows, and deletes it
+        run: E2E_SECOND_USER=1 E2E_SCHEDULE=1 E2E_PTY="$RUNNER_TEMP/pty/node_modules/node-pty" pnpm test:e2e
 
   # After every job of ci.yml passes. It can publish, so it runs no third-party action, no dependency install and no repo script.
   publish:
