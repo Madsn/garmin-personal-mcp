@@ -862,6 +862,18 @@
     padding: 10px 12px;
     min-width: 0;
   }
+  /* figures over a chart, without cards: they leave the room to the chart in a narrow tile */
+  .kpis.plain {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    & .kpi {
+      background: none;
+      border: 0;
+      padding: 0;
+      max-width: 12em;
+    }
+  }
   .kpi-label {
     color: var(--muted);
     font-size: 12px;
@@ -1063,10 +1075,12 @@
       justify-self: end;
     }
   }
-  /* a phone has no room for the labels of many weeks: the last week keeps its label */
+  /* a phone has no room for the labels of many weeks: the last week keeps its label, and a sparse
+     head such as months every other one */
   @media (max-width: 520px) {
     .cal.dense {
-      & .cal-head > span:not(.end, .cal-total) {
+      &:not(.sparse-head) .cal-head > span:not(.end, .cal-total),
+      &.sparse-head .cal-head > .alt {
         visibility: hidden;
       }
       & .cal-label {
@@ -1102,6 +1116,34 @@
     & .cal-label {
       font-weight: 600;
     }
+  }
+  /* the days of each week, under the calendar: a digit, bold for a good week */
+  .cal:not(.numbers) .cal-foot .cal-cell {
+    overflow: hidden;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    &.l2 {
+      font-weight: 600;
+    }
+  }
+  /* a cell too narrow for a digit (heatGrid measures it): a bar as high as the days, in the heat
+     colour for a good week */
+  .cal.tight .cal-foot .cal-cell.bar {
+    --bar-color: var(--muted);
+    aspect-ratio: auto;
+    height: 20px;
+    font-size: 0;
+    box-shadow: none;
+    background: linear-gradient(to top, var(--bar-color) var(--bar), transparent 0);
+    &.l2 {
+      --bar-color: var(--heat);
+    }
+  }
+  .cal-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 8px;
   }
   .cal-total {
     padding-left: 6px;

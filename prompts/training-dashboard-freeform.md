@@ -293,6 +293,8 @@ numbers.
    the pointer over a day (or touches it on a phone), show a tooltip at once. The tooltip shows the
    date, total minutes, and each activity with its name, distance and time. Use your own tooltip,
    not the `title` attribute: it is slow, some viewers do not show it, and it never shows on touch.
+   Put the month names over the weeks and the number of active days under each week. Above the
+   heatmap, show the average active days a week and the weeks in a row with 3 or more active days.
 9. **Load vs. recovery**: one chart with daily load (bars, stacked by type) and HRV (line) on
    twin axes - the heart of the dashboard.
 10. **Recovery panel**: HRV with baseline band, resting HR, sleep hours by stage and score, sleep

@@ -177,6 +177,47 @@ export function weeksOf(start: string, end: string): string[] {
   return weeks;
 }
 
+/** A good week has at least this many days with a session. */
+export const GOOD_WEEK = 3;
+
+/**
+ * The days with a session in each of `weeks`, the average of the window `from` to `to`, and the runs
+ * of good weeks (GOOD_WEEK days or more): the one up to now and the longest. A week that ends after
+ * `end` is in progress: it counts in a run once it is good, and never in the average; the average is
+ * null when the window has only that week.
+ */
+export function consistency(
+  acts: Activity[],
+  weeks: string[],
+  end: string,
+  from = weeks[0] ?? "",
+  to = weeks.at(-1) ?? "",
+): { days: number[]; average: number | null; current: number; longest: number } {
+  const active = weeks.map(() => new Set<string>());
+  for (const a of acts) {
+    const i = weekIndex(a, weeks);
+    if (i >= 0) active[i]!.add(dayOf(a)!);
+  }
+  const days = active.map((s) => s.size);
+  const done = weeks.flatMap((w, i) =>
+    w >= from && w <= to && addDays(w, 6) <= end ? [days[i]!] : [],
+  );
+  let current = 0;
+  let longest = 0;
+  weeks.forEach((w, i) => {
+    const good = days[i]! >= GOOD_WEEK;
+    if (!good && addDays(w, 6) > end) return;
+    current = good ? current + 1 : 0;
+    longest = Math.max(longest, current);
+  });
+  return {
+    days,
+    average: done.length > 0 ? done.reduce((s, x) => s + x, 0) / done.length : null,
+    current,
+    longest,
+  };
+}
+
 /** How late the automatic refresh may be: launchd and Task Scheduler start a missed run after a wake. */
 const LATE_MS = 60 * 60 * 1000;
 

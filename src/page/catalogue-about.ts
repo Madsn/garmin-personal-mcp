@@ -20,7 +20,7 @@ export const ABOUT: Record<string, string> = {
   fitnessFatigue:
     "Fitness (42-day) and fatigue (7-day) averages of the daily load, and form: fitness minus fatigue, to time a taper.",
   calendar:
-    "A heatmap of the training minutes of each day; a day shows its activities on hover or touch.",
+    "A heatmap of the training minutes of each day, with the months over it and the active days of each week under it; a day shows its activities on hover or touch. Above it: the average active days a week of the window, and the weeks in a row with 3 or more active days, now and at best, over all the weeks of the page.",
   loadVsRecovery: "Daily load by type (bars) with nightly HRV (line).",
   hrv: "Nightly HRV of the last 14 days with its 7-day average and the balanced range.",
   restingHr: "Resting HR of the last 14 days.",

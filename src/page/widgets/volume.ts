@@ -1,5 +1,14 @@
 import { addDays } from "../../dates";
-import { type Activity, dayOf, groupOf, groupsIn, sessionSeconds } from "../../analytics/calc";
+import {
+  type Activity,
+  consistency,
+  dayOf,
+  GOOD_WEEK,
+  groupOf,
+  groupsIn,
+  sessionSeconds,
+  weeksOf,
+} from "../../analytics/calc";
 import { append, h } from "../dom";
 import { register } from "../registry";
 import type { Ctx } from "../registry";
@@ -397,6 +406,20 @@ register({
   },
 });
 
+/** The 1st of a month in the week of `monday`, if it has one. */
+const firstOfMonth = (monday: string) =>
+  [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(monday, d)).find((d) => d.endsWith("-01"));
+
+/** The short month name over the week that holds the 1st, and over the first week unless the next one has it. */
+function monthHeads(lang: string, weeks: string[]): string[] {
+  const month = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });
+  return weeks.map((w, i) => {
+    const day =
+      firstOfMonth(w) ?? (i === 0 && !(weeks[1] && firstOfMonth(weeks[1])) ? w : undefined);
+    return day ? month.format(new Date(`${day}T00:00:00Z`)) : "";
+  });
+}
+
 register({
   id: "calendar",
   render(el, ctx) {
@@ -432,6 +455,49 @@ register({
         };
       }),
     }));
-    append(el, ...heatGrid(ctx, { label: t("cal.label"), rows, focus }));
+    // the runs of good weeks look past the window: a short window still shows the run that led into it
+    const all = weeksOf(ctx.data.start, ctx.data.end);
+    const runs = consistency(
+      ctx.ofType(ctx.data.activities),
+      all,
+      ctx.data.end,
+      ctx.weeks[0],
+      ctx.weeks.at(-1),
+    );
+    const days = runs.days.slice(all.indexOf(ctx.weeks[0] ?? ""));
+    const foot: HeatRow = {
+      label: t("cal.days"),
+      cells: ctx.weeks.map((w, c) => {
+        const n = days[c] ?? 0;
+        return {
+          level: n >= GOOD_WEEK ? 2 : 0,
+          label: t("cal.week", { date: fmt.longDay(w) }),
+          value: t("cal.activeDays", { n }),
+          text: String(n),
+          bar: n / 7,
+        };
+      }),
+    };
+    append(
+      el,
+      h(
+        "div",
+        { class: "kpis plain" },
+        kpi(t("cal.average"), fmt.num(runs.average ?? undefined, 1)),
+        kpi(t("cal.current", { n: GOOD_WEEK }), fmt.num(runs.current)),
+        kpi(t("cal.longest"), fmt.num(runs.longest)),
+      ),
+      ...heatGrid(ctx, {
+        label: t("cal.label"),
+        rows,
+        focus,
+        head: monthHeads(ctx.lang, ctx.weeks),
+        sparseHead: true,
+        foot,
+        steps: [t("cal.rest"), "< 30", "30–59", "60–89", "90+"].map((x, i) =>
+          i === 0 ? x : t("cal.minutes", { n: x }),
+        ),
+      }),
+    );
   },
 });

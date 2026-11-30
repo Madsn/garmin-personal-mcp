@@ -503,7 +503,8 @@ Settings need a page from the template, or a page that the assistant designed (`
 - The first Tab gives **Skip to the board**.
 - On the tabs, the arrow keys, Home and End select a board.
 - The consistency calendar is one Tab stop: the arrow keys move one day (up and down) or one week
-  (left and right). Escape closes the day details.
+  (left and right). Up and down stop at the ends of a week, and down from Sunday goes to the active
+  days of that week. Escape closes the day details.
 - Each chart has its data as a table that screen readers read instead of the picture.
 - In edit mode the grip and the right edge of a widget work from the keyboard too: see
   [Change the layout](#change-the-layout).

@@ -15,7 +15,7 @@ it by hand.
 | Intensity minutes | `intensityMinutes` | Moderate + 2 x vigorous minutes of the activities each week, against 150 minutes. | all and each type | 1 |
 | Load safety | `loadSafety` | Weekly load with its change against the week before (flagged above +10%), and 7-day monotony and strain (Foster). A second chart gives the monotony and strain of each week; a monotony above 2 is red. | - | 3 |
 | Fitness, fatigue and form | `fitnessFatigue` | Fitness (42-day) and fatigue (7-day) averages of the daily load, and form: fitness minus fatigue, to time a taper. | - | 3 |
-| Consistency | `calendar` | A heatmap of the training minutes of each day; a day shows its activities on hover or touch. | all and each type | 3 |
+| Consistency | `calendar` | A heatmap of the training minutes of each day, with the months over it and the active days of each week under it; a day shows its activities on hover or touch. Above it: the average active days a week of the window, and the weeks in a row with 3 or more active days, now and at best, over all the weeks of the page. | all and each type | 3 |
 | Load vs recovery | `loadVsRecovery` | Daily load by type (bars) with nightly HRV (line). | all and each type | 3 |
 | HRV | `hrv` | Nightly HRV of the last 14 days with its 7-day average and the balanced range. | - | 1 |
 | Resting HR | `restingHr` | Resting HR of the last 14 days. | - | 1 |

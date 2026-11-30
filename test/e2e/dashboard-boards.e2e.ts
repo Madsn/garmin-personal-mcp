@@ -2,6 +2,7 @@ import type { Page } from "playwright-core";
 import { describe, expect, it } from "vitest";
 import { digest } from "../../src/digest";
 import { en as enTexts } from "../../src/page/i18n/en";
+import { weeksOf } from "../../src/analytics/calc";
 import { fitnessFatigueFrom, zonesOf } from "../../src/analytics/metrics";
 import { DASHBOARD_VERSION } from "../../src/prompts";
 import { data, open, pageFile } from "./page";
@@ -76,6 +77,19 @@ const HR = { avgHR: 130 };
 /** The notes of the Load safety widget. */
 const notes = (page: Page) =>
   page.$$eval("[data-id=loadSafety] .note", (n) => n.map((x) => x.textContent));
+/** The font size of each cell of the calendar foot row, and whether it draws a bar. */
+const foot = (page: Page) =>
+  page.$$eval("[data-id=calendar] .cal-foot .cal-cell", (c) =>
+    c.map((x) => {
+      const s = getComputedStyle(x);
+      return {
+        size: s.fontSize,
+        bar: s.backgroundImage.startsWith("linear-gradient"),
+        // a digit shows in full
+        fits: x.scrollWidth <= x.clientWidth && x.scrollHeight <= x.clientHeight,
+      };
+    }),
+  );
 const nulls = (n: number) => Array.from({ length: n }, () => null);
 const round = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100);
 /** One ride a day from `from`, with each of `values` as its load. */
@@ -535,6 +549,135 @@ describe("overview widgets", () => {
     expect(stops).toEqual(["2026-09-06"]);
   });
 
+  it("moves through the calendar with the arrow keys, never past the ends of a week", async () => {
+    const { page, errors } = await open(browser, pageFile(), {
+      hash: "#all@2026-08-03_2026-08-31",
+    });
+    const at = () =>
+      page.evaluate(() => {
+        const x = document.activeElement as HTMLElement;
+        return x.dataset.date ?? x.getAttribute("aria-label");
+      });
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await page.keyboard.press(key);
+      return at();
+    };
+    await page.focus("[data-id=calendar] .cal-cell[tabindex='0']");
+    expect(await at()).toBe("2026-09-06");
+    // down from Sunday: the active days of the week, then no further
+    expect(await press("ArrowDown")).toMatch(/^Week of Aug 31, 2026: \d+ active days?$/);
+    expect(await press("ArrowDown")).toMatch(/^Week of Aug 31, 2026: /);
+    expect(await press("ArrowUp")).toBe("2026-09-06");
+    // left and right: one week
+    expect(await press("ArrowLeft")).toBe("2026-08-30");
+    expect(await press("ArrowRight")).toBe("2026-09-06");
+    // up from Monday stays on Monday, not the Sunday before
+    expect(await press(...Array.from({ length: 6 }, () => "ArrowUp"))).toBe("2026-08-31");
+    expect(await press("ArrowUp")).toBe("2026-08-31");
+    expect(await page.$$eval("[data-id=calendar] .cal-cell[tabindex='0']", (c) => c.length)).toBe(
+      1,
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it("sums up the calendar: active days a week, runs of good weeks, the days of each week, months", async () => {
+    const { page, errors } = await open(browser, pageFile(), {
+      hash: "#all@2026-08-03_2026-10-26",
+    });
+    const tile = "[data-id=calendar]";
+    const all = weeksOf(data.start, data.end);
+    const shown = all.filter((w) => w >= "2026-08-03" && w <= "2026-10-26");
+    expect(
+      await page.$$eval(`${tile} .kpi`, (k) =>
+        k.map((x) => [
+          x.querySelector(".kpi-label")!.textContent,
+          x.querySelector(".kpi-value")!.textContent,
+        ]),
+      ),
+    ).toEqual([
+      // 75 active days in the 12 weeks that are over; the week of Oct 26 is in progress
+      ["Active days a week", "6.3"],
+      ["Weeks in a row with 3+ days", "12"],
+      ["Longest streak", "12"],
+    ]);
+    // the foot row: the days of each week of the window, a good week in colour
+    const week = await page.$$eval(`${tile} .cal-foot .cal-cell`, (c) =>
+      c.map((x) => [x.textContent, x.classList.contains("l2"), x.getAttribute("aria-label")]),
+    );
+    const days = [6, 6, 6, 7, 6, 7, 6, 6, 6, 6, 6, 7, 0];
+    expect(week.map(([n]) => Number(n))).toEqual(days);
+    expect(week.map(([, good]) => good)).toEqual(days.map((n) => n >= 3));
+    expect(week[0]![2]).toMatch(/^Week of Aug 3, 2026: \d+ active days?$/);
+    expect(days.some((n) => n >= 3) && days.some((n) => n < 3)).toBe(true);
+    // a month over the week that holds its 1st
+    const head = await page.$$eval(`${tile} .cal-head span`, (s) =>
+      s.slice(1).map((x) => x.textContent),
+    );
+    expect(head).toHaveLength(shown.length);
+    // the last week ends on Nov 1
+    expect(head.filter(Boolean)).toEqual(["Aug", "Sep", "Oct", "Nov"]);
+    expect(head[shown.indexOf("2026-08-31")]).toBe("Sep");
+    expect(await page.$$eval(`${tile} .cal-step`, (s) => s.map((x) => x.textContent))).toEqual([
+      "Rest day",
+      "< 30 min",
+      "30–59 min",
+      "60–89 min",
+      "90+ min",
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it("draws the days of each week as bars when a long window leaves no room for digits", async () => {
+    const long = { ...data, v: DASHBOARD_VERSION, start: "2025-12-15" };
+    const narrow = await open(browser, pageFile({ data: long }), {
+      viewport: { width: 390, height: 844 },
+    });
+    const bars = await foot(narrow.page);
+    expect(bars.length).toBeGreaterThan(26);
+    expect(bars.every((b) => b.size === "0px" && b.bar)).toBe(true);
+    // 12 weeks keep their digits on a phone
+    const short = await open(browser, pageFile(), { viewport: { width: 390, height: 844 } });
+    expect((await foot(short.page)).every((b) => b.size === "11px" && !b.bar && b.fits)).toBe(true);
+    expect([...narrow.errors, ...short.errors]).toEqual([]);
+  });
+
+  it.each([
+    ["20 weeks on a phone", "2026-06-08", 390],
+    ["46 weeks on a narrow desktop", "2025-12-15", 760],
+    ["46 weeks on a wide desktop", "2025-12-15", 1600],
+  ])("never cuts a digit of the days, %s", async (_, start, width) => {
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: { ...data, v: DASHBOARD_VERSION, start } }),
+      { viewport: { width, height: 900 } },
+    );
+    const cells = await foot(page);
+    expect(cells.length).toBeGreaterThan(12);
+    expect(cells.every((b) => (b.bar && b.size === "0px") || (!b.bar && b.fits))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it("keeps every other month head of a long window on a phone, none over another", async () => {
+    // French has the longest month names
+    const long = { ...data, v: DASHBOARD_VERSION, start: "2025-12-15" };
+    const { page, errors } = await open(
+      browser,
+      pageFile({ data: long, settings: { languages: ["fr"] } }),
+      { viewport: { width: 390, height: 844 } },
+    );
+    const heads = await page.$$eval("[data-id=calendar] .cal-head span", (s) =>
+      s
+        .filter((x) => x.textContent && getComputedStyle(x).visibility === "visible")
+        .map((x) => {
+          const box = x.getBoundingClientRect();
+          return { text: x.textContent, left: box.left, right: box.right };
+        }),
+    );
+    expect(heads.map((x) => x.text)).toEqual(["janv.", "mars", "mai", "juil.", "sept.", "nov."]);
+    expect(heads.every((x, i) => i === 0 || x.left >= heads[i - 1]!.right)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   it("fits every week of a long window in the calendar tile", async () => {
     // 46 weeks: at 10 px a column and 4 px gaps the newest weeks were cut off
     const long = { ...data, v: DASHBOARD_VERSION, start: "2025-12-15" };
@@ -543,7 +686,7 @@ describe("overview widgets", () => {
       const edge = body.getBoundingClientRect().right;
       const cells = [...body.querySelectorAll(".cal-row")].map((r) => r.lastElementChild!);
       return {
-        weeks: body.querySelector(".cal-row")!.querySelectorAll(".cal-cell").length,
+        weeks: body.querySelector(".cal-row:not(.cal-head)")!.querySelectorAll(".cal-cell").length,
         over: Math.max(...cells.map((c) => c.getBoundingClientRect().right - edge)),
       };
     });

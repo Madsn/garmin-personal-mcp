@@ -36,7 +36,7 @@ describe("the page", () => {
   it("keeps the template small", () => {
     // minified, with only the Chart.js parts the page uses: Chart.js is most of it, and the page
     // code grows by about 1 KB a feature
-    expect(statSync("dist/dashboard.html").size).toBeLessThan(400 * 1024);
+    expect(statSync("dist/dashboard.html").size).toBeLessThan(420 * 1024);
   });
 
   it("shows the preset widgets of the All board and no errors", async () => {

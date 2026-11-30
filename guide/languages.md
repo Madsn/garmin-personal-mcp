@@ -368,6 +368,12 @@ out. To add one:
 | `cal.label` | Training days, by week; the arrow keys move |
 | `cal.less` | Less |
 | `cal.more` | More |
+| `cal.average` | Active days a week |
+| `cal.current` | Weeks in a row with {n}+ days |
+| `cal.longest` | Longest streak |
+| `cal.days` | Days |
+| `cal.week` | Week of {date} |
+| `cal.activeDays` | {n} active day\|{n} active days |
 | `m.label` | Measure |
 | `skip` | Skip to the board |
 | `w.hrv` | HRV |

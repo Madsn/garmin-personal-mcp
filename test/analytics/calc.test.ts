@@ -13,6 +13,7 @@ import {
   mondayOf,
   named,
   seconds,
+  consistency,
   implausible,
   sessionSeconds,
   sportOf,
@@ -127,6 +128,48 @@ describe("time", () => {
       {},
     ];
     expect(activitiesIn(acts, "2026-10-05", "2026-10-12")).toEqual([acts[1], acts[2]]);
+  });
+});
+
+const on = (...days: string[]) => days.map((d) => ({ type: "running", start: `${d} 07:00:00` }));
+
+describe("consistency", () => {
+  const weeks = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02"];
+  // week 1: 3 days (two sessions on one day count once), week 2: 1, weeks 3-4: 3 and 4, week 5 (in progress): 1
+  const acts = [
+    ...on("2026-10-05", "2026-10-05", "2026-10-07", "2026-10-09"),
+    ...on("2026-10-14"),
+    ...on("2026-10-19", "2026-10-21", "2026-10-25"),
+    ...on("2026-10-26", "2026-10-27", "2026-10-28", "2026-11-01"),
+    ...on("2026-11-03"),
+    // outside the weeks
+    ...on("2026-09-30"),
+  ];
+
+  it("counts the days of each week, the average of the done weeks and the runs of good weeks", () => {
+    expect(consistency(acts, weeks, "2026-11-04")).toEqual({
+      days: [3, 1, 3, 4, 1],
+      average: 11 / 4,
+      current: 2,
+      longest: 2,
+    });
+  });
+
+  it("adds the week in progress to the run once it is good, never to the average", () => {
+    const more = [...acts, ...on("2026-11-04", "2026-11-05")];
+    expect(consistency(more, weeks, "2026-11-05")).toMatchObject({ average: 11 / 4, current: 3 });
+  });
+
+  it("ends a run at a done week below the goal, and averages only the window", () => {
+    const r = consistency(acts, weeks, "2026-11-08", "2026-10-12", "2026-10-19");
+    expect(r).toMatchObject({ average: 2, current: 0, longest: 2 });
+    expect(consistency(acts, weeks, "2026-11-04", "2026-11-02", "2026-11-02").average).toBeNull();
+    expect(consistency([], [], "2026-11-04")).toEqual({
+      days: [],
+      average: null,
+      current: 0,
+      longest: 0,
+    });
   });
 });
 

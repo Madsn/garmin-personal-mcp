@@ -259,7 +259,12 @@ export interface HeatCell {
   text?: string;
   /** A calendar day. */
   date?: string;
+  /** 0-1: on a grid too narrow for its text, the cell shows a bar this high in place of the text. */
+  bar?: number;
 }
+
+/** The narrowest cell, in px, that shows an 11 px digit in full. */
+const TIGHT_CELL = 14;
 
 /** A row of a heat grid; a null cell is a day after the data. */
 export interface HeatRow {
@@ -272,7 +277,8 @@ export interface HeatRow {
  * Rows × columns of coloured cells, with a tip, one tab stop and arrow keys, and a less/more key. The
  * cells shrink to the tile, so every column shows. Up and down move one cell along the columns, left
  * and right one column, past the rows that "Show all" hides. Without a foot row, up and down go on
- * into the next column (the next day of a calendar); with one, they stop at the column's ends. Rows
+ * into the next column; with one, such as the days of each week of the calendar, they stop at the
+ * column's ends. Rows
  * after LIST_ROWS wait behind "Show all"; the foot row, e.g. the total of each week, always shows.
  */
 export function heatGrid(
@@ -284,16 +290,21 @@ export function heatGrid(
     focus: [number, number];
     /** Column labels; an empty string leaves a column without one. */
     head?: string[];
+    /** The labels are sparse, such as months: a phone shows every other one, not only the last. */
+    sparseHead?: boolean;
     /** A colour token for the cells; the default is "good". */
     color?: string;
     /** A last row that "Show all" never hides. */
     foot?: HeatRow;
+    /** The text of each of the 5 colour steps, in place of less and more. */
+    steps?: string[];
   },
 ): (HTMLElement | false)[] {
   const { head } = opts;
   const rows = opts.foot ? [...opts.rows, opts.foot] : opts.rows;
   const cols = Math.max(0, ...rows.map((r) => r.cells.length));
-  const numbers = rows.some((r) => r.cells.some((c) => c?.text !== undefined));
+  // a foot row with text in a grid without it, such as the days of each week, keeps its cells square
+  const numbers = opts.rows.some((r) => r.cells.some((c) => c?.text !== undefined));
   const hasTotals = rows.some((r) => r.total !== undefined);
   const tip = h("div", { class: "cal-tip", role: "status", hidden: true });
   let shown: HTMLElement | undefined;
@@ -323,7 +334,7 @@ export function heatGrid(
   // cells count down the columns: up and down step 1, left and right a column
   const index = (r: number, c: number) => c * rows.length + r;
   const grid = h("div", {
-    class: `cal${cols > 26 ? " dense" : ""}${numbers ? " numbers" : ""}`,
+    class: `cal${cols > 26 ? " dense" : ""}${numbers ? " numbers" : ""}${opts.sparseHead ? " sparse-head" : ""}`,
     role: "group",
     "aria-label": opts.label,
     style: `grid-template-columns: auto repeat(${cols}, minmax(0, ${numbers ? "48px" : "20px"}))${hasTotals ? " auto" : ""};${opts.color ? ` --heat: ${ctx.color(opts.color)}` : ""}`,
@@ -353,13 +364,18 @@ export function heatGrid(
       next.focus();
     },
   });
+  // counted back from the last label: a phone shows every other one of a sparse head
+  const labelled = (head ?? []).map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+  const alt = new Set(labelled.filter((_, k) => (labelled.length - 1 - k) % 2 === 1));
   if (head)
     grid.append(
       h(
         "div",
         { class: "cal-row cal-head muted small", "aria-hidden": "true" },
         h("span", {}),
-        ...head.map((x, i) => h("span", { class: i === cols - 1 ? "end" : undefined }, x)),
+        ...head.map((x, i) =>
+          h("span", { class: i === cols - 1 ? "end" : alt.has(i) ? "alt" : undefined }, x),
+        ),
         hasTotals && h("span", { class: "cal-total" }, ctx.t("pc.total")),
       ),
     );
@@ -373,7 +389,8 @@ export function heatGrid(
         const el: HTMLElement = h(
           "button",
           {
-            class: `cal-cell ${cell.level === "na" ? "na" : `l${cell.level}`}`,
+            class: `cal-cell ${cell.level === "na" ? "na" : `l${cell.level}`}${cell.bar === undefined ? "" : " bar"}`,
+            style: cell.bar === undefined ? undefined : `--bar: ${Math.round(cell.bar * 100)}%`,
             "data-i": index(r, c),
             "data-date": cell.date,
             tabindex: r === opts.focus[0] && c === opts.focus[1] ? "0" : "-1",
@@ -392,13 +409,26 @@ export function heatGrid(
     ),
   );
   grid.append(...lines);
+  // a digit needs a cell of TIGHT_CELL px: in a narrower one the foot shows bars
+  if (opts.foot?.cells.some((c) => c?.bar !== undefined)) {
+    const probe = lines.at(-1)!.querySelector<HTMLElement>(".cal-cell");
+    new ResizeObserver(() => {
+      if (probe) grid.classList.toggle("tight", probe.offsetWidth < TIGHT_CELL);
+    }).observe(grid);
+  }
   const gaps = rows.some((r) => r.cells.some((c) => c?.level === "na"));
   const legend = h(
     "div",
     { class: "cal-legend muted small", "aria-hidden": "true" },
-    ctx.t("cal.less"),
-    ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `cal-cell l${l}` })),
-    ctx.t("cal.more"),
+    ...(opts.steps
+      ? opts.steps.map((x, l) =>
+          h("span", { class: "cal-step" }, h("span", { class: `cal-cell l${l}` }), x),
+        )
+      : [
+          ctx.t("cal.less"),
+          ...[0, 1, 2, 3, 4].map((l) => h("span", { class: `cal-cell l${l}` })),
+          ctx.t("cal.more"),
+        ]),
     gaps && h("span", { class: "cal-cell na" }),
     gaps && ctx.fmt.na,
   );
