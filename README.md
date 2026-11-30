@@ -313,6 +313,7 @@ compares.
 ## Configuration
 
 All the settings are environment variables, and all of them are optional.
+A path can start with `~` (your home folder).
 
 | Variable                  | Default                                  | Meaning                                                                                            |
 | ------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |

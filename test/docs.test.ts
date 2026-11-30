@@ -410,6 +410,15 @@ describe("guide", () => {
     expect(prompts).not.toContain("which writes nothing");
   });
 
+  it("says that a path in a variable can start with ~", () => {
+    expect(flat("README.md")).toContain(
+      "All the settings are environment variables, and all of them are optional. A path can start with `~` (your home folder).",
+    );
+    expect(flat("guide/cli.md")).toContain(
+      "info ``` A path can start with `~` (your home folder).",
+    );
+  });
+
   it("documents the block-review prompt and its weeks argument", () => {
     expect(flat("README.md")).toContain(
       "| [block-review](guide/prompts.md#block-review) | reviews your last 4 to 12 whole weeks as one training block | `/mcp__garmin-personal__block-review 8` |",

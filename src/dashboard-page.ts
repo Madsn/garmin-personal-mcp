@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { copyFile, readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+import { expandHome } from "./config";
 import { weeksCovered, weeksSince } from "./dashboard";
 import { localToday } from "./dates";
 import { type Digest, digest, syncGaps } from "./digest";
@@ -1318,8 +1318,7 @@ export class DashboardWriter {
 
 /** The absolute page file: a relative path is inside the data dir; only .html files. */
 export function pageTarget(dataDir: string, path: string | undefined): string {
-  // ~ is the home folder, as the user types it in a shell
-  const target = resolve(dataDir, (path || DASHBOARD_FILE).replace(/^~(?=$|[/\\])/, homedir()));
+  const target = resolve(dataDir, expandHome(path || DASHBOARD_FILE));
   if (!/\.html$/i.test(target)) {
     throw new Error(`The dashboard must be an .html file: ${target}`);
   }
