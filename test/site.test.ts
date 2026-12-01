@@ -10,6 +10,7 @@ import {
   render,
   renderWhatsNew,
   themeGroups,
+  values,
 } from "../scripts/build-site.mjs";
 import { gifIsCurrent, STAMP_FILE } from "../scripts/demo-stamp.mjs";
 import type { Activity } from "../src/analytics/calc";
@@ -20,6 +21,9 @@ import { AUTHORED, QUESTIONS } from "../site/questions";
 
 const NEW_TAB = '<span class="sr-only"> (opens in a new tab)</span>';
 const REPO = "https://github.com/indaco/garmin-personal-mcp";
+
+/** A string as an exact regex source. */
+const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The notes of one version, with these lines as its Highlights. */
 const note = (version: string, ...lines: string[]) =>
@@ -180,6 +184,45 @@ describe("demo page head", () => {
   it("ignores a <title> text far in the page, in a data block", () => {
     const big = `<head><title>T</title></head><script>${"x".repeat(3000)}"<title>"</script>`;
     expect(() => demoHead(big, vals)).not.toThrow();
+  });
+});
+
+/** The page description that `values` gives for this site description. */
+const described = (text: string) => {
+  const f = facts();
+  return values({ ...f, site: { ...f.site, description: text } }).description;
+};
+
+describe("html escaping in the site values", () => {
+  it("escapes quotes, so a description cannot leave a content attribute", () => {
+    expect(described('a "quoted" <b>')).toBe("a &quot;quoted&quot; &lt;b&gt;");
+  });
+
+  it("escapes & first, so a quote entity is not escaped twice", () => {
+    expect(described('Tom & "Jerry"')).toBe("Tom &amp; &quot;Jerry&quot;");
+    expect(described("&quot;")).toBe("&amp;quot;");
+  });
+
+  it("leaves text without quotes as it was", () => {
+    expect(described("plain text, 100% fine")).toBe("plain text, 100% fine");
+  });
+});
+
+describe("reEscape", () => {
+  it("makes a regex of its text that matches exactly that text", () => {
+    const meta = ".+*?^$(){}[]|\\";
+    expect(new RegExp(reEscape(meta)).test(meta)).toBe(true);
+    expect(new RegExp(reEscape(meta)).test("x")).toBe(false);
+  });
+
+  it("matches a version with a + only when escaped", () => {
+    expect(new RegExp(reEscape("1.0.0+b")).test("1.0.0+b")).toBe(true);
+    expect(new RegExp("1.0.0+b").test("1.0.0+b")).toBe(false);
+    expect(new RegExp(reEscape("1.0.0+b")).test("1x0y0b")).toBe(false);
+  });
+
+  it("leaves a plain string as it was", () => {
+    expect(reEscape("abc 123 v-_/:")).toBe("abc 123 v-_/:");
   });
 });
 
@@ -344,8 +387,10 @@ describe("site page", () => {
     for (const t of f.tools) expect(page).toContain(`<code>${t.name}</code>`);
     for (const p of f.prompts) expect(page).toContain(`<code>${p.name}</code>`);
     // the footer: the version of package.json, linked to its release notes
-    const release = `<a\\s+href="${f.repository}/releases/tag/v${f.pkg.version}"[^>]*>\\s*v${f.pkg.version}<span class="sr-only"> release notes \\(opens in a new tab\\)</span></a`;
-    expect(page).toMatch(new RegExp(release.replace(/\./g, "\\.")));
+    const repo = reEscape(f.repository);
+    const version = reEscape(f.pkg.version);
+    const release = `<a\\s+href="${repo}/releases/tag/v${version}"[^>]*>\\s*v${version}<span class="sr-only"> release notes \\(opens in a new tab\\)</span></a`;
+    expect(page).toMatch(new RegExp(release));
   });
 
   it("shows a still image with reduced motion, and loads the GIF late", () => {

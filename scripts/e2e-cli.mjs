@@ -360,7 +360,7 @@ if (WINDOWS) {
 // ---- on Windows, as a second user who is not an administrator
 const icacls = (...args) => {
   const r = spawnSync("icacls", args, { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`icacls ${args.join(" ")}: ${r.stdout}${r.stderr}`);
+  if (r.status !== 0) throw new Error(`icacls exited ${r.status}: ${r.stdout}${r.stderr}`);
 };
 
 const readIfThere = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
@@ -377,7 +377,8 @@ if (WINDOWS && process.env.E2E_SECOND_USER) {
   /** Runs the lines of a .cmd file as the second user: it has its own environment, so the file sets it. */
   const asOther = (lines, timeout = TIMEOUT_MS) =>
     new Promise((done, fail) => {
-      const file = join(base, `run-${++script}.cmd`);
+      const n = ++script;
+      const file = join(base, `run-${n}.cmd`);
       writeFileSync(file, ["@echo off", ...lines, "exit /b %errorlevel%", ""].join("\r\n"));
       const stdout = `${file}.out`;
       const stderr = `${file}.err`;
@@ -397,7 +398,7 @@ if (WINDOWS && process.env.E2E_SECOND_USER) {
       p.stderr.on("data", (d) => (launcher += d));
       const timer = setTimeout(() => {
         p.kill();
-        fail(new Error(`timeout as the second user: ${lines.join(" | ")}`));
+        fail(new Error(`timeout as the second user: run-${n}.cmd`));
       }, timeout);
       p.on("close", (code) => {
         clearTimeout(timer);
@@ -476,7 +477,11 @@ if (WINDOWS && process.env.E2E_SECOND_USER) {
     const left = readdirSync(denied);
     check("second user: doctor leaves nothing in that folder", left.length === 0, left.join(", "));
   } catch (e) {
-    check("second user: the checks ran to their end", false, e.message.replaceAll(password, "***"));
+    check(
+      "second user: the checks ran to their end",
+      false,
+      e.message.replaceAll(password, "***").replaceAll(KEY, "***"),
+    );
   } finally {
     spawnSync("net", ["user", other, "/delete"]);
     rmSync(base, { recursive: true, force: true, maxRetries: 3 });

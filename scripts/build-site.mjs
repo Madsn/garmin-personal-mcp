@@ -39,6 +39,8 @@ const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const word = (n) => WORDS[n] ?? String(n);
 
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Text that goes into an attribute value: also escapes the quote. */
+const escapeAttr = (s) => escapeHtml(s).replace(/"/g, "&quot;");
 /** README cell text as HTML: escaped, `code` kept as code. */
 const cell = (s) => escapeHtml(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 
@@ -254,7 +256,7 @@ export function values(f) {
     shareTitle: "garmin-personal-mcp: every sport, one assistant",
     canonical: f.site.url,
     url: f.site.url,
-    description: escapeHtml(f.site.description),
+    description: escapeAttr(f.site.description),
     version: f.pkg.version,
     license: f.pkg.license,
     repository: f.repository,
@@ -341,7 +343,7 @@ export function demoHead(html, vals) {
   if (head.match(/<title>/g)?.length !== 1)
     throw new Error("the demo page needs exactly one <title>");
   const title = escapeHtml("Demo dashboard - garmin-personal-mcp");
-  const description = escapeHtml(
+  const description = escapeAttr(
     "A demo of the training dashboard that garmin-personal-mcp writes, with made-up data.",
   );
   const tags =
