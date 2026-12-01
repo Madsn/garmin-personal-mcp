@@ -219,6 +219,88 @@
     --generic: #475569;
     color-scheme: light;
   }
+  /* Type colours of the other themes, from each theme's own colours, so a chart changes with the
+     theme. Each one has 3:1 contrast against the panel. They come after the shared blocks above. */
+  :root[data-theme="graphite"] {
+    --running: #f28b82;
+    --strengthTraining: #c58af9;
+    --walking: #81c995;
+    --hiking: #d7e37a;
+    --cycling: #8ab4f8;
+    --swimming: #78d9ec;
+    --racket: #fdd663;
+    --generic: #9aa0a6;
+  }
+  :root[data-theme="ocean"] {
+    --running: #ff8a65;
+    --strengthTraining: #9fa8ff;
+    --walking: #4dd0a7;
+    --hiking: #b5e06a;
+    --cycling: #4fc3f7;
+    --swimming: #26e0d0;
+    --racket: #ffd166;
+    --generic: #8aa4bd;
+  }
+  :root[data-theme="forest"] {
+    --running: #f4a259;
+    --strengthTraining: #c3a6e0;
+    --walking: #7bd88f;
+    --hiking: #cfe07a;
+    --cycling: #7cb8e0;
+    --swimming: #5fd1bd;
+    --racket: #e9c46a;
+    --generic: #8ea596;
+  }
+  :root[data-theme="plum"] {
+    --running: #ff8fa3;
+    --strengthTraining: #c792ea;
+    --walking: #7fdbca;
+    --hiking: #c3e88d;
+    --cycling: #82aaff;
+    --swimming: #89ddff;
+    --racket: #ffcb6b;
+    --generic: #a593b3;
+  }
+  :root[data-theme="hcDark"] {
+    --running: #ff6e40;
+    --strengthTraining: #ea80fc;
+    --walking: #00e676;
+    --hiking: #c6ff00;
+    --cycling: #40c4ff;
+    --swimming: #18ffff;
+    --racket: #ffd600;
+    --generic: #e0e0e0;
+  }
+  :root[data-theme="paper"] {
+    --running: #b4441a;
+    --strengthTraining: #7a3e8e;
+    --walking: #2b7037;
+    --hiking: #66680f;
+    --cycling: #2f5d8a;
+    --swimming: #1f6f6f;
+    --racket: #8a5a00;
+    --generic: #6e6352;
+  }
+  :root[data-theme="mist"] {
+    --running: #b54a2a;
+    --strengthTraining: #5b3fa8;
+    --walking: #1d7047;
+    --hiking: #4f6d14;
+    --cycling: #2d6a9f;
+    --swimming: #11727a;
+    --racket: #815a00;
+    --generic: #566474;
+  }
+  :root[data-theme="hcLight"] {
+    --running: #b02500;
+    --strengthTraining: #6a00c0;
+    --walking: #006b2c;
+    --hiking: #3d5c00;
+    --cycling: #0040c0;
+    --swimming: #005f6b;
+    --racket: #7a5200;
+    --generic: #222;
+  }
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] {
       --running: #c2410c;

@@ -2074,3 +2074,109 @@ describe("recovery trend widget", () => {
 });
 
 /** An indoor ride on a day; `extra` adds fields. */
+
+const SPORT_TOKENS = [
+  "running",
+  "strengthTraining",
+  "walking",
+  "hiking",
+  "cycling",
+  "swimming",
+  "racket",
+  "generic",
+];
+
+/** The sport colours and the panel of a theme, as RGB: a 1 px canvas turns any CSS colour into RGB. */
+const themeColours = (page: Page, theme: string) =>
+  page.evaluate(
+    ({ id, names }) => {
+      document.documentElement.dataset.theme = id;
+      const css = getComputedStyle(document.documentElement);
+      const ctx2d = document.createElement("canvas").getContext("2d")!;
+      const rgb = (name: string) => {
+        ctx2d.clearRect(0, 0, 1, 1);
+        ctx2d.fillStyle = css.getPropertyValue(`--${name}`).trim();
+        ctx2d.fillRect(0, 0, 1, 1);
+        return [...ctx2d.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      return { sports: names.map(rgb), panel: rgb("panel") };
+    },
+    { id: theme, names: SPORT_TOKENS },
+  );
+
+/** The relative luminance of an RGB colour. */
+const lum = (c: number[]) =>
+  c
+    .map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    })
+    .reduce((sum, s, i) => sum + s * [0.2126, 0.7152, 0.0722][i], 0);
+
+/** The WCAG contrast ratio of two RGB colours. */
+function contrast(a: number[], b: number[]): number {
+  const [x, y] = [lum(a), lum(b)].toSorted((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+describe("chart colours", () => {
+  it("gives each theme its own sport colours, all different and with 3:1 contrast against the tile", async () => {
+    const { page, errors } = await open(browser, pageFile());
+    const palettes: Record<string, string> = {};
+    const failures: string[] = [];
+    for (const { id } of THEMES.filter((x) => x.id !== "system")) {
+      const { sports, panel } = await themeColours(page, id);
+      palettes[id] = sports.map(String).join(" ");
+      if (new Set(sports.map(String)).size !== SPORT_TOKENS.length)
+        failures.push(`${id}: two sports share a colour`);
+      sports.forEach((c, i) => {
+        const r = contrast(c, panel);
+        if (r < 3) failures.push(`${id} ${SPORT_TOKENS[i]}: ${r.toFixed(2)}:1`);
+      });
+    }
+    expect(failures).toEqual([]);
+    // no two themes draw their charts in the same colours
+    expect(new Set(Object.values(palettes)).size).toBe(Object.keys(palettes).length);
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ["dark", "midnight"],
+    ["light", "light"],
+  ] as const)(
+    "gives the system theme on a %s system the sport colours of %s",
+    async (scheme, same) => {
+      const { page, errors } = await open(browser, pageFile(), { colorScheme: scheme });
+      const system = await themeColours(page, "system");
+      expect(system).toEqual(await themeColours(page, same));
+      expect(errors).toEqual([]);
+    },
+  );
+
+  it("draws the weekly bars in the sport colours of the theme chosen in the menu", async () => {
+    const { page, errors } = await open(browser, pageFile());
+    const seen: string[] = [];
+    for (const { id } of THEMES.filter((x) => x.id !== "system")) {
+      await page.click(".account summary");
+      await page.selectOption("#theme", id);
+      await page.keyboard.press("Escape");
+      const out = await page.evaluate((names) => {
+        const css = getComputedStyle(document.documentElement);
+        const tokens = names.map((n) => css.getPropertyValue(`--${n}`).trim());
+        const c = Object.values(window.Chart!.instances).find((x) =>
+          x.canvas.closest("[data-id=weeklyVolume]"),
+        )!;
+        const bars = c.data.datasets
+          .filter((d) => d.type === "bar")
+          .map((d) => String(d.backgroundColor));
+        return { bars, tokens };
+      }, SPORT_TOKENS);
+      expect(out.bars.length, id).toBeGreaterThan(1);
+      for (const b of out.bars) expect(out.tokens, `${id} ${b}`).toContain(b);
+      seen.push(out.bars.join(" "));
+    }
+    // the bars change with each theme
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(errors).toEqual([]);
+  });
+});
