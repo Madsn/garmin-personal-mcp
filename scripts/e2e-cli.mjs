@@ -544,7 +544,7 @@ if (WINDOWS && process.env.E2E_SCHEDULE) {
     mkdirSync(dataDir, { recursive: true });
     const setup = await run(["setup"], jobEnv, `${KEY}\n`);
     check("schedule job: setup saves the key", setup.code === 0, safe(setup.all));
-    writeFileSync(page, "stub");
+    writeFileSync(page, "/* garmin-data:start */null/* garmin-data:end */");
     const set = await run(["schedule", "0 7 * * *"], jobEnv);
     check("schedule job: schedule works", set.code === 0, safe(set.all));
 

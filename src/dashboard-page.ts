@@ -1508,7 +1508,7 @@ function missingTexts(page: string): Record<string, { missing: string[] }> {
 }
 
 /** The page at `target`, or undefined when there is none; refuses a file that is not a dashboard. */
-async function readExisting(target: string): Promise<string | undefined> {
+export async function readExisting(target: string): Promise<string | undefined> {
   if (!(await stat(target).catch(() => undefined))?.isFile()) {
     return undefined;
   }

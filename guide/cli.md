@@ -219,8 +219,9 @@ npx -y @indaco/garmin-personal-mcp@latest schedule off garmin-dashboard-coach.ht
 
 `schedule` does what the `scheduleDashboardRefresh` tool does. Without a time, `daily`, `weekdays`
 and `weekly` use 07:00. Without a day, `weekly` uses Monday. Without a page, `schedule` uses
-`garmin-dashboard.html`. The page must exist, and the API key must be in the key file. All the pages
-that update automatically use the same schedule.
+`garmin-dashboard.html`. The page must exist and be a dashboard page that the training-dashboard
+prompt made, and the API key must be in the key file. All the pages that update automatically use
+the same schedule.
 
 A cron expression has 5 fields in local time: minute, hour, day of the month, month and weekday
 (0 is Sunday), with numbers, lists (`1,4`), ranges (`1-5`) and steps (`*/6`). A file name ends in

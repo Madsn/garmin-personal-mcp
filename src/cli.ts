@@ -122,8 +122,8 @@ Arguments:
   HH:MM       the time. (default: 07:00)
   "<cron>"    a cron expression of 5 fields in local time, in quotes
   off         stop the automatic update of the page. Without a page, stop all.
-  page.html   the page. It must exist. A relative path is in the data folder.
-              (default: <data-dir>/garmin-dashboard.html)
+  page.html   the page. It must exist and be a dashboard page. A relative path is in the data
+              folder. (default: <data-dir>/garmin-dashboard.html)
 
 Flags:
   -h, --help  show this help`,

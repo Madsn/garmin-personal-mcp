@@ -105,6 +105,10 @@ describe("cli", () => {
       expect(await cli(flag, [], f.auto, f.writer)).toEqual({ code: 0, stdout: version });
   });
 
+  it("says in the help of schedule that the page is a dashboard page", () => {
+    expect(COMMAND_HELP.schedule).toContain("the page. It must exist and be a dashboard page.");
+  });
+
   it("prints the help with --help or -h", async () => {
     const f = fakes();
     for (const flag of ["--help", "-h"])

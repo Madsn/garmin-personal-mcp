@@ -39,6 +39,7 @@ import {
   type Run,
   scriptOwner,
   type Status,
+  taskCommand,
   taskXml,
   windowsScript,
   withCronLine,
@@ -55,7 +56,22 @@ const job: Job = {
   log: "/home/u/.cache/garmin-personal-mcp/refresh.log",
 };
 
+/** A task XML with only the command of its action. */
+const inTask = (cmd: string) =>
+  `<Task><Actions><Exec><Command>${cmd}</Command></Exec></Actions></Task>`;
+
+/** A minimal dashboard page: the data block of the server. */
+const PAGE = `<script>/* garmin-data:start */{"weeks":4}/* garmin-data:end */</script>`;
+
 const NPX_ENTRY = "/home/u/.npm/_npx/1a2b/node_modules/pkg/dist/index.js";
+
+/** The older-version script of `c`: in its data folder, with the CRLF lines of a batch file. */
+const oldScript = (c: Config) => {
+  const file = join(c.dataDir, "auto-refresh.cmd");
+  const text = windowsScript({ ...job, env: { ...job.env, GARMIN_DATA_DIR: c.dataDir } });
+  writeFileSync(file, text.replaceAll("\r\n", "\n").replaceAll("\n", "\r\n"));
+  return file;
+};
 
 /** What cron prints for `crontab -l` when the user has no crontab. */
 const NO_CRONTAB = { code: 1, stdout: "", stderr: "no crontab for u\n" };
@@ -270,6 +286,43 @@ describe("cron", () => {
       expect(plistOwner(plist(owned, c))).toBe(folder);
       expect(cronOwner(`15 3 * * * backup.sh\n${cronLine(owned, c)}\n`)).toBe(folder);
       expect(scriptOwner(windowsScript(owned))).toBe(folder);
+    });
+
+    it("reads the script that a task runs", () => {
+      expect(taskCommand(inTask(String.raw`C:\Users\a b\data\auto-refresh.cmd`))).toBe(
+        String.raw`C:\Users\a b\data\auto-refresh.cmd`,
+      );
+      expect(taskCommand(inTask(String.raw`C:\a&amp;b\x.cmd`))).toBe(String.raw`C:\a&b\x.cmd`);
+      expect(taskCommand(inTask("&lt;&gt;&quot;&apos;"))).toBe(`<>"'`);
+      expect(taskCommand(inTask("  \r\n C:\\x.cmd \r\n "))).toBe("C:\\x.cmd");
+      expect(taskCommand("<Task></Task>")).toBeUndefined();
+      expect(taskCommand(inTask("  "))).toBeUndefined();
+      expect(taskCommand(inTask(""))).toBeUndefined();
+    });
+
+    it("strips one pair of quotes that the Task Scheduler window added", () => {
+      expect(taskCommand(inTask(String.raw`"C:\a b\auto-refresh.cmd"`))).toBe(
+        String.raw`C:\a b\auto-refresh.cmd`,
+      );
+      expect(taskCommand(inTask(String.raw`&quot;C:\a b\auto-refresh.cmd&quot;`))).toBe(
+        String.raw`C:\a b\auto-refresh.cmd`,
+      );
+      expect(taskCommand(inTask(String.raw`""x.cmd""`))).toBe(String.raw`"x.cmd"`);
+      // a quote at one end only is part of the name
+      expect(taskCommand(inTask(String.raw`"C:\a b\x.cmd`))).toBe(String.raw`"C:\a b\x.cmd`);
+      expect(taskCommand(inTask(String.raw`C:\a b\x.cmd"`))).toBe(String.raw`C:\a b\x.cmd"`);
+      expect(taskCommand(inTask(`""`))).toBeUndefined();
+      expect(taskCommand(inTask(`"`))).toBe(`"`);
+    });
+
+    it("reads back the script that taskXml wrote, also with & and < in the path", () => {
+      for (const script of [
+        String.raw`C:\a&b\<c>\auto-refresh.cmd`,
+        String.raw`C:\x&lt;y\auto-refresh.cmd`,
+        String.raw`C:\x&amp;y\auto-refresh.cmd`,
+      ]) {
+        expect(taskCommand(taskXml(script, c))).toBe(script);
+      }
     });
 
     it("is unknown without the key, and for a path that is not absolute", () => {
@@ -505,6 +558,30 @@ describe("AutoRefresh", () => {
     return new AutoRefresh(c, platform, home(), exec, nodeBin(), NPX_ENTRY);
   };
   const home = () => join(dir, "home");
+  const profileScript = () => join(home(), ".config/garmin-mcp/auto-refresh.cmd");
+  /** A runner whose Task Scheduler names `script` for `/Query ... /XML`; any other call goes to `exec`. */
+  const taskNames = (script: string, code = 0): Run => {
+    return async (cmd, args, input) =>
+      cmd === "schtasks" && args[0] === "/Query" && args.includes("/XML")
+        ? {
+            code,
+            stdout: taskXml(script, parseCron("0 7 * * *")),
+            stderr: "",
+          }
+        : exec(cmd, args, input);
+  };
+  const refusal = (page: string) =>
+    `${join(config.dataDir, page)} is not a dashboard page (no garmin-data block): name a page that the training-dashboard prompt made`;
+  const folderRefusal = (page: string) =>
+    `${join(config.dataDir, page)} is a folder, not a dashboard page: name a page that the training-dashboard prompt made`;
+  const withRun = (c: Config, r: Run) =>
+    new AutoRefresh(c, "win32", home(), r, nodeBin(), NPX_ENTRY);
+  /** The state of an upgraded user: a task, a state file, the script in the data folder, no profile script. */
+  const upgraded = async () => {
+    await as(config, "win32").set({});
+    rmSync(profileScript());
+    return oldScript(config);
+  };
   const stateOf = () => JSON.parse(readFileSync(join(config.dataDir, "auto-refresh.json"), "utf8"));
 
   beforeEach(() => {
@@ -519,8 +596,8 @@ describe("AutoRefresh", () => {
     crontab = "";
     writeFileSync(config.apiKeyFile, "secret-key");
     mkdirSync(config.dataDir);
-    writeFileSync(join(config.dataDir, "garmin-dashboard.html"), "page");
-    writeFileSync(join(config.dataDir, "coach.html"), "page");
+    writeFileSync(join(config.dataDir, "garmin-dashboard.html"), PAGE);
+    writeFileSync(join(config.dataDir, "coach.html"), PAGE);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -922,7 +999,7 @@ describe("AutoRefresh", () => {
     beforeEach(() => {
       other = { ...config, dataDir: join(dir, "other") };
       mkdirSync(other.dataDir);
-      writeFileSync(join(other.dataDir, "garmin-dashboard.html"), "page");
+      writeFileSync(join(other.dataDir, "garmin-dashboard.html"), PAGE);
     });
     /** The text of the installed job, "" when there is none. */
     const jobText = (platform: NodeJS.Platform) => {
@@ -938,6 +1015,76 @@ describe("AutoRefresh", () => {
       await as(other, platform).set({});
       writeFileSync(stateFileOf(config), aText);
     };
+
+    describe("on win32, the job of an older version that has its script in the data folder", () => {
+      it("refuses to replace the job that an older version installed for another folder", async () => {
+        const old = await upgraded();
+        const named = taskNames(old);
+        await expect(withRun(other, named).set({})).rejects.toThrow(
+          `${config.dataDir}. A computer user has one schedule`,
+        );
+        await expect(withRun(other, named).plan({})).rejects.toThrow(config.dataDir);
+        expect(existsSync(profileScript())).toBe(false);
+        expect(existsSync(stateFileOf(other))).toBe(false);
+        // a folder with a schedule of its own sees that the job is not its own
+        writeFileSync(stateFileOf(other), JSON.stringify({ cron: "0 7 * * *", pages: [] }));
+        expect(await withRun(other, named).status()).toMatchObject({
+          installed: false,
+          otherFolder: config.dataDir,
+        });
+      });
+
+      it("lets the folder of that job see it as its own", async () => {
+        const old = await upgraded();
+        const status = await withRun(config, taskNames(old)).status();
+        expect(status).toMatchObject({ installed: true });
+        expect(status).not.toHaveProperty("otherFolder");
+      });
+
+      it("sees a data folder that differs only in letter case as this folder on Windows", async () => {
+        await as(config, "win32").set({});
+        const same = readFileSync(profileScript(), "utf8").replace(
+          config.dataDir,
+          config.dataDir.toUpperCase(),
+        );
+        expect(same).not.toBe(readFileSync(profileScript(), "utf8"));
+        writeFileSync(profileScript(), same);
+        const status = await as(config, "win32").status();
+        expect(status).toMatchObject({ installed: true });
+        expect(status).not.toHaveProperty("otherFolder");
+      });
+
+      it("lets the profile script win over the task", async () => {
+        await as(config, "win32").set({});
+        const third = { ...config, dataDir: join(dir, "third") };
+        mkdirSync(third.dataDir);
+        const named = oldScript(other);
+        writeFileSync(stateFileOf(third), JSON.stringify({ cron: "0 7 * * *", pages: [] }));
+        expect(await withRun(third, taskNames(named)).status()).toMatchObject({
+          installed: false,
+          otherFolder: config.dataDir,
+        });
+      });
+
+      it("takes the job as unknown when the script of the task cannot be read", async () => {
+        const old = await upgraded();
+        rmSync(old);
+        await expect(withRun(other, taskNames(old)).set({})).resolves.toBeDefined();
+        expect(readFileSync(profileScript(), "utf8")).toContain(other.dataDir);
+      });
+
+      it("takes the job as unknown when the task is missing", async () => {
+        const old = await upgraded();
+        await expect(withRun(other, taskNames(old, 1)).set({})).resolves.toBeDefined();
+        expect(readFileSync(profileScript(), "utf8")).toContain(other.dataDir);
+      });
+
+      it("takes the job as unknown when the task names a script without the data folder", async () => {
+        const old = await upgraded();
+        writeFileSync(old, "@echo off\r\n");
+        await expect(withRun(other, taskNames(old)).set({})).resolves.toBeDefined();
+      });
+    });
 
     describe.each(["darwin", "linux", "win32"] as const)("on %s", (platform) => {
       const test = platform === "win32" ? it : onPosix;
@@ -974,6 +1121,26 @@ describe("AutoRefresh", () => {
         expect(existsSync(stateFileOf(config))).toBe(false);
         expect(jobText(platform)).toContain(other.dataDir);
       });
+
+      (platform === "win32" ? it.skip : onPosix)(
+        "keeps letter case apart in a data folder",
+        async () => {
+          await as(config, platform).set({});
+          const text = jobText(platform);
+          if (platform === "linux")
+            crontab = text.replace(config.dataDir, config.dataDir.toUpperCase());
+          else
+            writeFileSync(
+              join(home(), PLIST),
+              text.replace(config.dataDir, config.dataDir.toUpperCase()),
+            );
+          expect(jobText(platform)).not.toBe(text);
+          expect(await as(config, platform).status()).toMatchObject({
+            installed: false,
+            otherFolder: config.dataDir.toUpperCase(),
+          });
+        },
+      );
 
       test("removes the job of this folder when its state file is gone", async () => {
         await as(config, platform).set({});
@@ -1060,7 +1227,7 @@ describe("AutoRefresh", () => {
     onPosix("shows a folder name with control characters on one line in the refusal", async () => {
       const odd = { ...config, dataDir: join(dir, "a\tb\u2028c") };
       mkdirSync(odd.dataDir);
-      writeFileSync(join(odd.dataDir, "garmin-dashboard.html"), "page");
+      writeFileSync(join(odd.dataDir, "garmin-dashboard.html"), PAGE);
       await as(odd, "linux").set({});
       const e = await as(other, "linux")
         .set({})
@@ -1107,6 +1274,73 @@ describe("AutoRefresh", () => {
     expect(calls).toEqual([]);
   });
 
+  describe("a page that is not a dashboard", () => {
+    it.each([
+      [
+        "a page without the data block",
+        (page: string) => writeFileSync(join(config.dataDir, page), "<p>hello</p>"),
+      ],
+      ["an empty file", (page: string) => writeFileSync(join(config.dataDir, page), "")],
+    ])("refuses %s", async (_name, make) => {
+      const page = "odd.html";
+      make(page);
+      await expect(auto("linux").set({ path: page })).rejects.toThrow(refusal(page));
+      await expect(auto("linux").plan({ path: page })).rejects.toThrow(refusal(page));
+      expect(calls).toEqual([]);
+      expect(existsSync(stateFileOf(config))).toBe(false);
+    });
+
+    it("says that a folder that has a page name is a folder", async () => {
+      const page = "odd.html";
+      mkdirSync(join(config.dataDir, page));
+      await expect(auto("linux").set({ path: page })).rejects.toThrow(folderRefusal(page));
+      await expect(auto("linux").plan({ path: page })).rejects.toThrow(folderRefusal(page));
+      expect(calls).toEqual([]);
+      expect(existsSync(stateFileOf(config))).toBe(false);
+    });
+
+    const asRoot = process.platform === "win32" || process.getuid?.() === 0;
+    it.skipIf(asRoot)("names the error code of a page that cannot be read", async () => {
+      const file = join(config.dataDir, "locked.html");
+      writeFileSync(file, PAGE);
+      chmodSync(file, 0o000);
+      try {
+        const expected = `${file} could not be read as a dashboard page: EACCES`;
+        await expect(auto("linux").set({ path: "locked.html" })).rejects.toThrow(expected);
+        await expect(auto("linux").plan({ path: "locked.html" })).rejects.toThrow(expected);
+        expect(calls).toEqual([]);
+      } finally {
+        chmodSync(file, 0o600);
+      }
+    });
+
+    it("refuses before the program check", async () => {
+      writeFileSync(join(config.dataDir, "odd.html"), "<p>hello</p>");
+      const missing = new AutoRefresh(
+        config,
+        "linux",
+        home(),
+        exec,
+        join(dir, "no-node"),
+        NPX_ENTRY,
+      );
+      await expect(missing.set({ path: "odd.html" })).rejects.toThrow(/not a dashboard page/);
+    });
+
+    it("keeps the refusal of a page that does not exist", async () => {
+      await expect(auto("linux").set({ path: "nope.html" })).rejects.toThrow(
+        `${join(config.dataDir, "nope.html")} does not exist: make it first with the training-dashboard prompt`,
+      );
+    });
+
+    it("accepts a page with the data block", async () => {
+      writeFileSync(join(config.dataDir, "mine.html"), PAGE);
+      await expect(auto("linux").set({ path: "mine.html" })).resolves.toMatchObject({
+        scheduled: true,
+      });
+    });
+  });
+
   it("plans a schedule with the checks of set, and writes nothing", async () => {
     const main = join(config.dataDir, "garmin-dashboard.html");
     const coach = join(config.dataDir, "coach.html");
@@ -1118,7 +1352,7 @@ describe("AutoRefresh", () => {
       changed: true,
     });
     expect(existsSync(join(config.dataDir, "auto-refresh.json"))).toBe(false);
-    expect(readFileSync(main, "utf8")).toBe("page");
+    expect(readFileSync(main, "utf8")).toBe(PAGE);
     // the read of the crontab (owner of the job) is the only call
     expect(calls.filter((c) => c.args[0] !== "-l")).toEqual([]);
 

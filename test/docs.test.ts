@@ -447,6 +447,12 @@ describe("guide", () => {
     expect(prompts).not.toContain("which writes nothing");
   });
 
+  it("says that the scheduled page is a dashboard page of the prompt", () => {
+    expect(flat("guide/cli.md")).toContain(
+      "The page must exist and be a dashboard page that the training-dashboard prompt made, and the API key must be in the key file.",
+    );
+  });
+
   it("says that a path in a variable can start with ~", () => {
     expect(flat("README.md")).toContain(
       "All the settings are environment variables, and all of them are optional. A path can start with `~` (your home folder).",
