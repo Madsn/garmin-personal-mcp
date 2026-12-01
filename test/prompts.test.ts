@@ -350,6 +350,31 @@ describe("prompts", () => {
     );
   });
 
+  it("block-review and train-today name the sessions that the totals leave out", async () => {
+    const block = (await render("block-review")).replace(/\s+/g, " ");
+    expect(block).toContain(
+      "When `unlikelyTimes` is more than 0, say how many sessions the totals leave out because no one did them.",
+    );
+    expect(block).not.toContain("of the page's period");
+    expect((await render("train-today")).replace(/\s+/g, " ")).toContain(
+      "When `unlikelyTimes` is more than 0, say how many sessions of the page's period the totals leave out because no one did them.",
+    );
+  });
+
+  it("block-review puts the left-out sentence after the estimated-loads one", async () => {
+    const text = (await render("block-review")).replace(/\s+/g, " ");
+    expect(text).toContain(
+      "are estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions the totals leave out",
+    );
+  });
+
+  it("train-today puts the left-out sentence after the estimated-loads one", async () => {
+    const text = (await render("train-today")).replace(/\s+/g, " ");
+    expect(text).toContain(
+      "are estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions of the page's period",
+    );
+  });
+
   it("tells the setup prompt to name the widgets that its write added", async () => {
     const text = (await render("dashboard-setup")).replace(/\s+/g, " ");
     const step4 = text.slice(text.indexOf("4. Call `writeDashboard`"), text.indexOf("5. Unless"));
@@ -1958,7 +1983,7 @@ describe("block-review", () => {
 
   it("tables each week of the block with its load, ramp, monotony, strain and shares", async () => {
     expect(await blockPart("- **The block**", "- **Load**")).toBe(
-      '- **The block**: a table with one row for each week of the block, oldest first: sessions, hours, km, load, the load ramp (`rampPct`), `monotony`, `strain`, and the easy and hard share in % of runs (`runEasyPct`, `runHardPct`) and of rides (`rideEasyPct`, `rideHardPct`). A null value is "n/a". When `runEasyPct` or `rideEasyPct` is missing or null in every row of the block, leave out the columns of that sport and say so in one line. When `estimatedLoads` is more than 0, say that some loads of that week are estimates from heart rate. ',
+      '- **The block**: a table with one row for each week of the block, oldest first: sessions, hours, km, load, the load ramp (`rampPct`), `monotony`, `strain`, and the easy and hard share in % of runs (`runEasyPct`, `runHardPct`) and of rides (`rideEasyPct`, `rideHardPct`). A null value is "n/a". When `runEasyPct` or `rideEasyPct` is missing or null in every row of the block, leave out the columns of that sport and say so in one line. When `estimatedLoads` is more than 0, say that some loads of that week are estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions the totals leave out because no one did them. ',
     );
   });
 

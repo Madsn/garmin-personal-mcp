@@ -19,7 +19,8 @@ Then answer in chat, in this order, short:
   runs (`runEasyPct`, `runHardPct`) and of rides (`rideEasyPct`, `rideHardPct`). A null value is
   "n/a". When `runEasyPct` or `rideEasyPct` is missing or null in every row of the block, leave
   out the columns of that sport and say so in one line. When `estimatedLoads` is more than 0, say
-  that some loads of that week are estimates from heart rate.
+  that some loads of that week are estimates from heart rate. When `unlikelyTimes` is more than 0,
+  say how many sessions the totals leave out because no one did them.
 - **Load**: the weeks with a `rampPct` above 10 and the weeks with a `monotony` above 2: these are
   the page's flags. Without such a week, write "none". Then the `strain` of the first and the last
   week of the block, as given. A low `monotony` in a week with 1 or 2 sessions does not make it a

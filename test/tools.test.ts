@@ -1191,6 +1191,16 @@ describe("MCP tools", () => {
     expect(names).toEqual(expect.arrayContaining([...PRESET_BOARDS]));
   });
 
+  it("tells that the getDashboardData digest leaves out the sessions that no one did", async () => {
+    const { tools: listed } = await (await connect()).listTools();
+    const text = listed
+      .find((t) => t.name === "getDashboardData")
+      ?.description?.replace(/\s+/g, " ");
+    expect(text).toContain(
+      "The digest leaves out the sessions that no one did (a run slower than 20:00/km, or over 12 h at under 1 km/h, unless Garmin gives a load for its moving time; strength and racket sports count their total time) and counts them in `unlikelyTimes`; the activities still hold them, so leave them out of your own sums too.",
+    );
+  });
+
   it("lets only the model call each tool, never the page in the chat", async () => {
     const { tools: listed } = await (await connect()).listTools();
     expect(listed).toHaveLength(toolList.length);

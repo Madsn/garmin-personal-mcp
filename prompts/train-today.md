@@ -44,7 +44,9 @@ Then answer in chat, in this order, short:
 - **Fitness and form**: from `fitnessFatigue`: the fitness (the load average of about 42 days), the
   fatigue (about 7 days) and the form (the fitness minus the fatigue of the day before). Below 0 you
   carry fatigue; above 0 you are fresh. If `fitnessFatigue` is null, write "n/a". If
-  `load.estimatedLoads` is more than 0, say that some loads are estimates from heart rate.
+  `load.estimatedLoads` is more than 0, say that some loads are estimates from heart rate. When
+  `unlikelyTimes` is more than 0, say how many sessions of the page's period the totals leave out
+  because no one did them.
 - **Coach note**: 1 or 2 sentences: what to do today. Base each sentence on a number above; it can
   name the warning signs. Do not go against the verdict.
 
