@@ -350,7 +350,7 @@ other remedies that may be available at law, in equity or otherwise.
 Last updated: October 12, 2022
 ```
 
-## @kurkle/color 0.3.4
+## @kurkle/color 0.6.6
 
 License: MIT
 Source: <https://github.com/kurkle/color>
@@ -815,7 +815,7 @@ CC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for
 the full license text.
 ```
 
-## chart.js 4.6.1
+## chart.js 4.6.2
 
 License: MIT
 Source: <https://github.com/chartjs/Chart.js>
@@ -917,14 +917,14 @@ SOFTWARE.
 ```
 
 ```text
-@kurkle/color v0.3.4
+@kurkle/color v0.6.6
 https://github.com/kurkle/color#readme
-(c) 2024 Jukka Kurkela
+(c) 2026 Jukka Kurkela
 Released under the MIT License
 ```
 
 ```text
-Chart.js v4.6.1
+Chart.js v4.6.2
 https://www.chartjs.org
 (c) 2026 Chart.js Contributors
 Released under the MIT License
