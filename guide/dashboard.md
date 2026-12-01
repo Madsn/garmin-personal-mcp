@@ -293,10 +293,12 @@ for example **Last 12 weeks**, and the header stays at the top while you scroll.
 
 To look closer at some weeks, drag the mouse across a weekly chart. All the weekly charts then show
 only those weeks, and a line under the window gives the zoomed weeks. **Reset**, a double-click on a
-chart or Esc shows all the weeks again. The zoom changes only the weekly bar and line charts: the
-numbers, the tables, the calendar and the day charts keep the whole window. The zoom stays when you
-change the theme, the language or the board, and goes when you change the window. A drag needs a
-mouse; on a touch screen a swipe scrolls the page.
+chart or Esc shows all the weeks again. Esc during a drag cancels the drag and keeps the zoom you
+had. The zoom changes only the weekly bar and line charts: the numbers, the tables, the calendar and
+the day charts keep the whole window. The zoom stays when you change the theme, the language or the
+board, and goes when you change the window. A board without a weekly chart, such as Recovery, hides
+the zoom line, and Esc there does not reset the zoom. A drag needs a mouse; on a touch screen a swipe
+scrolls the page.
 
 Below the window, **Activity names** shows only the activities with the names you choose, for
 example the sessions of a training plan. It opens a list of the names of the window on the current

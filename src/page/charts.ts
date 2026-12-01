@@ -268,6 +268,9 @@ export function onZoom(fn: (z: Zoom) => void): void {
 /** The zoomed weeks, as offsets into the window; null when all weeks show. */
 export const zoomed = (): Zoom => zoom;
 
+/** The page drew a weekly chart: the zoom applies to it. */
+export const hasWeekly = (): boolean => weekly.length > 0;
+
 /** A chart with a bar or point per week of the window, on a category x axis. */
 function isWeekly(config: ChartConfig, weeks: readonly string[]): boolean {
   const labels = config.data.labels;
@@ -313,16 +316,34 @@ const dragZoom: Plugin<ChartType> = {
     const xOf = (e: PointerEvent) => e.clientX - canvas.getBoundingClientRect().left;
     const move = (e: PointerEvent) => {
       const d = drags.get(c);
-      // a render during the drag destroys the chart
-      if (!d || !c.canvas) return;
+      if (!d) return;
+      // a render during the drag destroys the chart; or the mouse-up went elsewhere: a context
+      // menu, another window
+      if (!c.canvas || (e.buttons & 1) === 0) return cancel();
       d.x1 = Math.min(c.chartArea.right, Math.max(c.chartArea.left, xOf(e)));
       c.tooltip?.setActiveElements([], { x: 0, y: 0 });
       c.draw();
     };
-    const end = (e: PointerEvent) => {
+    const stop = () => {
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", end);
       removeEventListener("pointercancel", end);
+      removeEventListener("blur", cancel);
+      removeEventListener("keydown", esc, true);
+    };
+    const cancel = () => {
+      stop();
+      drags.delete(c);
+      if (c.canvas) c.draw();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation(); // Escape here cancels the drag, not the zoom or edit mode
+      cancel();
+    };
+    const end = (e: PointerEvent) => {
+      stop();
       const d = drags.get(c);
       drags.delete(c);
       if (!c.canvas) return;
@@ -353,6 +374,8 @@ const dragZoom: Plugin<ChartType> = {
       addEventListener("pointermove", move);
       addEventListener("pointerup", end);
       addEventListener("pointercancel", end);
+      addEventListener("blur", cancel);
+      addEventListener("keydown", esc, true);
     });
     canvas.addEventListener("dblclick", () => {
       if (zoom) setZoom(null);

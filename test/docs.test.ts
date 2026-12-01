@@ -193,6 +193,12 @@ describe("guide", () => {
         "from the chat.",
     );
     expect(flat("guide/dashboard.md")).toContain(
+      "Esc during a drag cancels the drag and keeps the zoom you had.",
+    );
+    expect(flat("guide/dashboard.md")).toContain(
+      "A board without a weekly chart, such as Recovery, hides the zoom line, and Esc there does not reset the zoom.",
+    );
+    expect(flat("guide/dashboard.md")).toContain(
       "The digest that the assistant reads leaves out the same sessions and counts them in `unlikelyTimes`.",
     );
     expect(flat("guide/dashboard.md")).toContain(
@@ -357,6 +363,14 @@ describe("guide", () => {
       "}]. hrv, rhr, id and name can be absent.";
     expect(WIDGET_API).toContain(`\n${line}\n`);
     expect(readFileSync("guide/custom-widgets.md", "utf8")).toContain(line);
+  });
+
+  it("says in the widget reference that the hover box leaves out a bar of 0, and how to keep it", () => {
+    const sentence =
+      "The hover box leaves out a bar of 0, unless it would list only bars of 0; set " +
+      "options.plugins.tooltip.filter to () => true to list every bar.";
+    expect(WIDGET_API).toContain(sentence);
+    expect(readFileSync("guide/custom-widgets.md", "utf8")).toContain(sentence);
   });
 
   it("names each field of a whole year review in the widget reference, and no other at the top", () => {

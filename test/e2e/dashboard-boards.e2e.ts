@@ -2194,6 +2194,23 @@ const planPage = (activities: unknown[]) =>
     hash: "#strengthTraining",
   });
 
+/** The dataset labels that the hover box of a widget's chart lists at index i (-1 is the last). */
+const tipLabels = (page: Page, widget: string, i: number) =>
+  page.evaluate(
+    ([w, n]) => {
+      const c = Object.values(window.Chart!.instances).find((x) =>
+        x.canvas.closest(`[data-widget=${w}]`),
+      )!;
+      const at = n < 0 ? c.data.labels!.length + n : n;
+      c.tooltip!.setActiveElements(
+        c.data.datasets.map((_, d) => ({ datasetIndex: d, index: at })),
+        { x: 0, y: 0 },
+      );
+      return c.tooltip!.dataPoints.map((p) => p.dataset.label);
+    },
+    [widget, i] as const,
+  );
+
 const missedRows = (page: Page) =>
   page.$$eval("[data-id=planAdherence] table.data tbody tr", (r) =>
     r.map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent)),
@@ -2370,5 +2387,78 @@ describe("plan adherence", () => {
     );
     expect(await page.innerText("[data-id=planAdherence]")).toContain(SKIPPED);
     expect(errors).toEqual([]);
+  });
+});
+
+describe("hover box", () => {
+  it("leaves the bars of 0 out of a week stacked by type", async () => {
+    const { page } = await open(browser, pageFile());
+    const pick = await page.evaluate(() => {
+      const c = Object.values(window.Chart!.instances).find((x) =>
+        x.canvas.closest("[data-widget=weeklyVolume]"),
+      )!;
+      const bars = c.data.datasets.filter((d) => (d.type ?? "bar") === "bar");
+      for (let i = 0; i < c.data.labels!.length; i++) {
+        const zero = bars.find((d) => d.data[i] === 0);
+        const full = bars.find((d) => ((d.data[i] as number) ?? 0) > 0);
+        if (zero && full) return { i, zero: zero.label, full: full.label };
+      }
+      return null;
+    });
+    expect(pick).not.toBeNull();
+    const labels = await tipLabels(page, "weeklyVolume", pick!.i);
+    expect(labels).not.toContain(pick!.zero);
+    expect(labels).toContain(pick!.full);
+  });
+
+  it("lists every bar of a week where all are 0", async () => {
+    const { page } = await open(browser, pageFile());
+    // only the bars are active: with the average line in the box too, the bars of 0 are left out
+    const tip = await page.evaluate(() => {
+      const c = Object.values(window.Chart!.instances).find((x) =>
+        x.canvas.closest("[data-widget=weeklyVolume]"),
+      )!;
+      const bars = c.data.datasets.flatMap((d, k) => ((d.type ?? "bar") === "bar" ? [k] : []));
+      const i = c.data.labels!.findIndex((_, n) =>
+        bars.every((k) => c.data.datasets[k].data[n] === 0),
+      );
+      c.tooltip!.setActiveElements(
+        bars.map((k) => ({ datasetIndex: k, index: i })),
+        { x: 0, y: 0 },
+      );
+      return { i, bars: bars.length, listed: c.tooltip!.dataPoints.length };
+    });
+    expect(tip.i).toBeGreaterThanOrEqual(0);
+    expect(tip.bars).toBeGreaterThan(1);
+    expect(tip.listed).toBe(tip.bars);
+  });
+
+  it("lists a night of 0 min deep sleep", async () => {
+    const recovery = (data.recovery as object[]).map((r, i, all) =>
+      i === all.length - 1 ? { ...r, deep: 0 } : r,
+    );
+    const { page } = await open(browser, pageFile({ data: { ...data, recovery } }), {
+      hash: "#recovery",
+    });
+    expect(await tipLabels(page, "sleep", -1)).toContain(enTexts["sl.deep"]);
+  });
+
+  it("lists 0 exercises hit in a week where all were missed", async () => {
+    const { page } = await planPage(
+      planned({
+        ...PLANNED,
+        "2026-10-05": [miss("Plank", "reps")],
+        "2026-10-09": [miss("Bent Over Row", "sets")],
+      }),
+    );
+    expect((await chartDataset(page, "planAdherence", "Exercises hit")).data).toMatchObject({
+      9: 0,
+    });
+    expect((await chartDataset(page, "planAdherence", "Exercises missed")).data).toMatchObject({
+      9: 2,
+    });
+    const labels = await tipLabels(page, "planAdherence", 9);
+    expect(labels).toContain("Exercises hit");
+    expect(labels).toContain("Exercises missed");
   });
 });

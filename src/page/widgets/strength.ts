@@ -210,6 +210,8 @@ register({
             ],
           },
           options: {
+            // 0 exercises hit is a result: the hover box lists it
+            plugins: { tooltip: { filter: () => true } },
             scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } },
           },
         },

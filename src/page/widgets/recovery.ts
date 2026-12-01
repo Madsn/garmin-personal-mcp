@@ -201,6 +201,8 @@ register({
         ],
       },
       options: {
+        // a stage of 0 min is measured: the hover box lists it
+        plugins: { tooltip: { filter: () => true } },
         scales: {
           x: { stacked: true },
           y: { stacked: true, title: { display: true, text: "h" } },

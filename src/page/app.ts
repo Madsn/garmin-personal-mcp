@@ -19,6 +19,7 @@ import {
   Chart,
   chart,
   destroyCharts,
+  hasWeekly,
   onZoom,
   setZoom,
   themeCharts,
@@ -216,7 +217,7 @@ export function start(): void {
     if (menu) {
       menu.open = false;
       menu.querySelector("summary")!.focus();
-    } else if (zoomed() && !document.querySelector("dialog[open]")) {
+    } else if (zoomed() && hasWeekly() && !document.querySelector("dialog[open]")) {
       // before edit mode: Escape shows all weeks again, a second one leaves edit mode
       setZoom(null);
     } else if (editing && !document.querySelector("dialog[open]")) {
@@ -267,6 +268,8 @@ function render(): void {
   // a theme or language change renders again; the account menu stays as it was
   accountOpen = document.querySelector(".account[open]") !== null;
   const data = G.data;
+  // the board first: the zoom line of the header shows only when the board has a weekly chart
+  const board = boardView(data);
   const top = header(data);
   const edit = editing && editBar();
   keepFocus(() =>
@@ -289,7 +292,7 @@ function render(): void {
         ),
         top,
         edit,
-        boardView(data),
+        board,
         footer(data),
       ),
     ),
@@ -632,7 +635,9 @@ function zoomChip(): HTMLElement {
     t("zoom.reset"),
   );
   const chip = h("div", { class: "zoom" }, range, reset);
-  const fill = (z: Zoom) => {
+  const fill = (zoom: Zoom) => {
+    // a board without a weekly chart has nothing to zoom: the zoom stays, but the line does not show
+    const z = hasWeekly() ? zoom : null;
     // Reset goes away with the zoom: keep the focus in the window bar
     const back = chip.contains(document.activeElement) && !z;
     // a live region that shows up with its text is often not read: it stays, out of sight
