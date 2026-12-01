@@ -59,8 +59,9 @@ longest and the biggest session, the new bests of each running distance, the wee
 of day, and the HRV and the resting HR of each month. When days are missing, the answer names the
 days that the recap covers, and the other days are "n/a". It says why nothing was fetched, and it
 offers no other fetch. When `unlikelyTimes` is above 0, it says how many sessions the recap leaves
-out because no one did them: a run slower than 20:00/km, or over 12 h at under 1 km/h, without a
-Garmin load. The dashboard leaves out the same sessions.
+out because no one did them: a run slower than 20:00/km, or over 12 h at under 1 km/h, unless
+Garmin gives a load for its moving time (strength and racket sports count their total time).
+The dashboard leaves out the same sessions.
 
 The argument `year` is optional: the calendar year, 2000 to this year. The default is this year, and
 until 14 January the year before. A value under 2000 gives 2000, a value over this year gives this

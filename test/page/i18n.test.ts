@@ -72,6 +72,32 @@ describe("catalogues", () => {
       expect([key, names(catalogue[key as keyof typeof en])]).toEqual([key, names(text)]);
     }
   });
+
+  // the left-out texts say the rule of implausible(): a Garmin load keeps a session only for a moving
+  // time, and strength and racket sports count their total time; none says these sessions have no load
+  it.each([
+    ["en", "moving time", "racket", "without a Garmin load", "have no Garmin load"],
+    ["de", "Bewegungszeit", "Rückschlagsport", "ohne Garmin-Belastung", "keine Garmin-Belastung"],
+    ["es", "tiempo en movimiento", "raqueta", "sin carga de Garmin", "no tienen carga de Garmin"],
+    ["fr", "temps en mouvement", "raquette", "sans charge Garmin", "n'ont pas de charge Garmin"],
+    ["it", "tempo in movimento", "racchetta", "senza carico Garmin", "non hanno un carico Garmin"],
+    ["pt", "tempo em movimento", "raquete", "sem carga da Garmin", "não têm carga da Garmin"],
+  ] as const)(
+    "%s says the left-out rule with the moving time and the racket sports",
+    (lang, moving, racket, oldYear, oldBanner) => {
+      const catalogue = lang === "en" ? en : BUILT_IN[lang];
+      if (!catalogue) throw new Error(`no catalogue ${lang}`);
+      const texts = [...catalogue["yr.unlikely"].split("|"), catalogue["odd.text"]];
+      expect(texts).toHaveLength(3);
+      expect(texts.map((s) => [s.includes(moving), s.includes(racket)])).toEqual([
+        [true, true],
+        [true, true],
+        [true, true],
+      ]);
+      expect(catalogue["yr.unlikely"]).not.toContain(oldYear);
+      expect(catalogue["odd.text"]).not.toContain(oldBanner);
+    },
+  );
 });
 
 describe("sport names", () => {

@@ -852,11 +852,11 @@ describe("Totals of the year", () => {
   it.each([
     [
       1,
-      "1 session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.",
+      "1 session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, unless Garmin gives a load for its moving time (strength and racket sports count their total time).",
     ],
     [
       2,
-      "2 sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.",
+      "2 sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, unless Garmin gives a load for their moving time (strength and racket sports count their total time).",
     ],
   ])("says that %i sessions are left out", async (unlikelyTimes, message) => {
     const { page } = await openYear({ ...YEAR, totals: { ...YEAR.totals, unlikelyTimes } });

@@ -4,6 +4,7 @@ import {
   type Activity,
   dayOf,
   groupOf,
+  implausible,
   isRunning,
   mondayOf,
   sessionSeconds,
@@ -140,6 +141,8 @@ export interface Digest {
   period: Json;
   totals: Record<string, Totals>;
   previousPeriodTotals: Record<string, Totals>;
+  /** The sessions of the period that no one did (a watch left recording): in no number above or below. */
+  unlikelyTimes: number;
   weekly: Record<string, Week>;
   load: {
     last7Days: number | null;
@@ -301,11 +304,16 @@ export interface Digest {
  * quote what the page shows. The long runs and the race predictions come from the page's split and
  * Riegel functions; the readiness and fitness from the page's readiness and fitness functions. A
  * number that the data cannot back is null (n/a); a load from the HR estimate is counted in
- * `estimatedLoads`.
+ * `estimatedLoads`. The sessions that no one did are left out, as on the page, and counted in
+ * `unlikelyTimes`.
  */
 export function digest(data: Json): Digest {
-  const acts = list(data.activities).filter((a) => dayOf(a as Activity) !== undefined);
-  const previous = list(data.previousActivities).filter((a) => dayOf(a as Activity) !== undefined);
+  // the page leaves out the sessions that no one did: so does the digest, and it counts them
+  const dated = list(data.activities).filter((a) => dayOf(a as Activity) !== undefined);
+  const acts = dated.filter((a) => !implausible(a as Activity));
+  const previous = list(data.previousActivities).filter(
+    (a) => dayOf(a as Activity) !== undefined && !implausible(a as Activity),
+  );
   const start = typeof data.start === "string" ? data.start : "";
   const end = typeof data.end === "string" ? data.end : "";
   // the page's load: Garmin's, else its labelled estimate from HR
@@ -544,6 +552,7 @@ export function digest(data: Json): Digest {
     },
     totals: mapValues(totals, (t) => roundTotals(t, true)),
     previousPeriodTotals: mapValues(previousPeriodTotals, (t) => roundTotals(t, false)),
+    unlikelyTimes: dated.length - acts.length,
     weekly: Object.fromEntries(
       Object.entries(weekly)
         .toSorted(([a], [b]) => (a < b ? -1 : 1))

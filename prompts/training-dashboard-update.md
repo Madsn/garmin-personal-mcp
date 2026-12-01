@@ -42,6 +42,8 @@ rule applies also to data that another tool showed earlier in this chat.
 
 Use only numbers of the digest. **Never invent, interpolate or estimate missing values.** If a value
 is missing, write "n/a". If a call fails, say which one and why in one line.
+If `unlikelyTimes` is more than 0, say how many sessions the totals leave out because no one did
+them; the page names them above each activity board.
 
 If the reply has `missingProfileLanguage`, add one line: my Garmin profile uses that language, the
 page shows English, and the `dashboard-language` prompt adds the language.

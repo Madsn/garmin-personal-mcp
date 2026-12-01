@@ -16,8 +16,9 @@ Then answer in chat, in this order, short:
 
 - **The week**: a table with the week of `{{week}}` and the up to 4 weeks before it, newest first:
   sessions, hours, km, run km and load. A null `load` is "n/a". When `estimatedLoads` is more than
-  0, say that some loads of that week are estimates from heart rate. When `settings.sports` is there
-  and lacks `running`, leave out the run km column.
+  0, say that some loads of that week are estimates from heart rate. When `unlikelyTimes` is more
+  than 0, say how many sessions of the page's period the totals leave out because no one did them.
+  When `settings.sports` is there and lacks `running`, leave out the run km column.
 - **Against the weeks before**: how the week's load and hours compare with the mean of the weeks
   before it in the table, as a percent. Without an earlier week or with a null load, write "n/a".
   Then the page's load ramp of the week (`rampPct`): its load against the week before, in %. A

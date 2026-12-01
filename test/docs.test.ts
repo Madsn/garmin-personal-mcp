@@ -193,6 +193,9 @@ describe("guide", () => {
         "from the chat.",
     );
     expect(flat("guide/dashboard.md")).toContain(
+      "The digest that the assistant reads leaves out the same sessions and counts them in `unlikelyTimes`.",
+    );
+    expect(flat("guide/dashboard.md")).toContain(
       "Later updates use the local cache and send about 7. An update fetches only the days of the " +
         "dashboard: it can drop the earlier days of a [year review](year-review.md).",
     );
@@ -452,8 +455,9 @@ describe("guide", () => {
         "of day, and the HRV and the resting HR of each month. When days are missing, the answer names the " +
         'days that the recap covers, and the other days are "n/a". It says why nothing was fetched, and it ' +
         "offers no other fetch. When `unlikelyTimes` is above 0, it says how many sessions the recap leaves " +
-        "out because no one did them: a run slower than 20:00/km, or over 12 h at under 1 km/h, without a " +
-        "Garmin load. The dashboard leaves out the same sessions. " +
+        "out because no one did them: a run slower than 20:00/km, or over 12 h at under 1 km/h, unless " +
+        "Garmin gives a load for its moving time (strength and racket sports count their total time). " +
+        "The dashboard leaves out the same sessions. " +
         "The argument `year` is optional: the calendar year, 2000 to this year. The default is this year, and " +
         "until 14 January the year before. A value under 2000 gives 2000, a value over this year gives this " +
         "year. " +
@@ -464,6 +468,12 @@ describe("guide", () => {
         "says what the prompt takes, and asks you to correct it. It gives no review before that, so a " +
         "mistyped name does not show the data that the page excludes. After a year, Claude Code cuts a page " +
         "name at its first space: name such a page in the chat. ",
+    );
+  });
+
+  it("says that a strength or racket session left on is left out even with a load", () => {
+    expect(flat("guide/dashboard.md")).toContain(
+      "A strength or racket session counts its total time, so one that was left on is left out even with a Garmin load.",
     );
   });
 

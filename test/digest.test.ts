@@ -299,6 +299,58 @@ describe("digest", () => {
     expect(d.previousPeriodTotals).toEqual({ running: { sessions: 2, km: 12.3, load: 70 } });
   });
 
+  it("leaves out a session that no one did, in the period and before it, and counts it", () => {
+    // no Garmin load: without the filter it would get an HR estimate
+    const odd = {
+      type: "running",
+      sport: "running",
+      start: "2026-10-20 07:00:00",
+      km: 8.15,
+      duration: "49:40:00",
+      avgHR: 150,
+    };
+    const oldOdd = { ...odd, start: "2026-07-20 07:00:00" };
+    const out = digest({
+      ...data,
+      activities: [...data.activities, odd],
+      previousActivities: [...data.previousActivities, oldOdd],
+    });
+    // only the period counts, as the page banner does
+    expect(out.unlikelyTimes).toBe(1);
+    expect({ ...out, unlikelyTimes: 0 }).toEqual(digest(data));
+  });
+
+  it("keeps a slow session whose moving time has a Garmin load", () => {
+    const slow = {
+      type: "running",
+      sport: "running",
+      start: "2026-10-20 07:00:00",
+      km: 2,
+      duration: "50:00",
+      trainingLoad: 180,
+    };
+    const out = digest({ ...data, activities: [...data.activities, slow] });
+    expect(out.totals.running.sessions).toBe(d.totals.running.sessions + 1);
+    expect(out.unlikelyTimes).toBe(0);
+  });
+
+  it("counts no session left out when there is none", () => {
+    expect(digest(data).unlikelyTimes).toBe(0);
+  });
+
+  it("leaves out a strength session left on, although it has a Garmin load", () => {
+    const left = {
+      type: "strength_training",
+      start: "2026-10-20 18:00:00",
+      duration: "20:00",
+      elapsed: "14:00:00",
+      trainingLoad: 80,
+    };
+    const out = digest({ ...data, activities: [...data.activities, left] });
+    expect(out.unlikelyTimes).toBe(1);
+    expect(out.totals).toEqual(d.totals);
+  });
+
   it("sums each Monday-Sunday week, oldest first", () => {
     expect(Object.keys(d.weekly)).toEqual(["2026-08-31", "2026-09-21", "2026-10-19", "2026-10-26"]);
     expect(d.weekly["2026-10-19"]).toEqual({

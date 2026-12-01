@@ -117,7 +117,9 @@ rule applies also to data that another tool showed earlier in this chat.
 
 Use only numbers of the digest. **Never invent, interpolate or estimate missing values.** If a value
 is missing, write "n/a". If `sync.failedDays` is more than 0, name the dates in `sync.failedDates`.
-If `estimatedLoads` is more than 0, say that a part of the load is an estimate from heart rate. Do
+If `estimatedLoads` is more than 0, say that a part of the load is an estimate from heart rate.
+If `unlikelyTimes` is more than 0, say how many sessions the totals leave out because no one did
+them; the page names them above each activity board. Do
 not compare a week with `partial: true` with whole weeks.
 If `sync.failedSections` is not empty, name those sections (HR zones, fitness age, HRV, units). HR
 zones and units then use the last saved values, if there are any; say so. Fitness age and HRV show

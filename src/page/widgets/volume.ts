@@ -176,8 +176,10 @@ register({
     const { load, ramp, flagged, weekMonotony, weekStrain } = week;
     // none of the week's activities has a load: show n/a, not a 0 that was never measured
     const weekNa = week.unknown;
-    // only the activities that count here: the shown weeks and the last 7 days
-    const since = ctx.from < addDays(end, -6) ? ctx.from : addDays(end, -6);
+    // only the activities that count here: the weeks of the chart, with the week before that gives the
+    // first ramp, and the last 7 days
+    const first = lead ? before : ctx.from;
+    const since = first < addDays(end, -6) ? first : addDays(end, -6);
     const estimated = acts.some((a) => {
       const d = dayOf(a);
       return d !== undefined && d >= since && d <= end && calc.loadOf(a, max)?.estimate;

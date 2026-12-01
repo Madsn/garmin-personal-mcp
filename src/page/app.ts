@@ -887,14 +887,15 @@ function missedBanner(data: Data): HTMLElement | false {
 }
 
 /**
- * The sessions of this board and window that the page left out, so that you can correct them in
- * Garmin Connect. Only on an activity board: the Year tab has its own note on them.
+ * The sessions of this board, window and names that the page left out, so that you can correct
+ * them in Garmin Connect. Only on an activity board: the Year tab has its own note on them.
  */
 function oddBanner(): HTMLElement | false {
   if (!isActivityTab(view.tab)) return false;
   const type = boardType();
-  const shown = activitiesIn(odd, view.from, view.to).filter(
-    (a) => type === "all" || groupOf(a) === type,
+  const shown = named(
+    activitiesIn(odd, view.from, view.to).filter((a) => type === "all" || groupOf(a) === type),
+    view.names,
   );
   if (shown.length === 0) return false;
   return h(

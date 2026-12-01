@@ -240,9 +240,11 @@ it calculates as an estimate, and a missing value shows as "n/a".
 
 The page leaves out a session that no one did: a run slower than 20:00/km, or any session over 12
 hours at under 1 km/h. A watch that kept recording gives these. A session whose moving time has a
-Garmin load stays, such as a steep climb or an ultra. A note above each activity board names these
-sessions, so that you can correct or delete them in Garmin Connect. The Year tab leaves out the same
-sessions.
+Garmin load stays, such as a steep climb or an ultra. A strength or racket session counts its total
+time, so one that was left on is left out even with a Garmin load. A note above each activity board
+names these sessions, so that you can correct or delete them in Garmin Connect. The Year tab
+leaves out the same sessions. The digest that the assistant reads leaves out the same sessions and
+counts them in `unlikelyTimes`.
 
 The All board shows all types. Its Load safety widget has a second chart: the monotony and
 strain of each week. The Recovery board shows readiness, fitness age, the warning signs,

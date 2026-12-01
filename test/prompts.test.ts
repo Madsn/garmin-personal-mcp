@@ -339,6 +339,17 @@ describe("prompts", () => {
     expect(update).not.toContain("ask me once");
   });
 
+  it("asks to name the sessions that the totals leave out", async () => {
+    const sentence =
+      "If `unlikelyTimes` is more than 0, say how many sessions the totals leave out because no one did them; the page names them above each activity board.";
+    for (const name of ["training-dashboard", "dashboard-setup", "training-dashboard-update"]) {
+      expect((await render(name)).replace(/\s+/g, " ")).toContain(sentence);
+    }
+    expect((await render("week-review")).replace(/\s+/g, " ")).toContain(
+      "When `unlikelyTimes` is more than 0, say how many sessions of the page's period the totals leave out because no one did them.",
+    );
+  });
+
   it("tells the setup prompt to name the widgets that its write added", async () => {
     const text = (await render("dashboard-setup")).replace(/\s+/g, " ");
     const step4 = text.slice(text.indexOf("4. Call `writeDashboard`"), text.indexOf("5. Unless"));
@@ -2034,7 +2045,7 @@ describe("year-review", () => {
         '- **The year**: the first line. When `coverage.complete` is true, name `year.year` and its days, `from` to `to`. Else name `year.year`, say that the recap covers the days from `coverage.activities.from` to `coverage.activities.to` only, and write "n/a (not in the cache)" for each range of `coverage.missing`. When `coverage.activities` is null, say instead that the cache has no day of this year, and write only the parts Missing days and HRV and resting HR: a 0 in the other parts is not a known value.',
         '- **Missing days**: one line from `fill.asked`. `notNeeded`: no line. `yes`: the activity list was fetched, with `fill.garminCalls` requests. With a `fill.error`, say instead that the fetch failed, that no activities were saved, and give the `fill.error`. `no`: "nothing was fetched (you said no)". `unasked`, for each range of `coverage.missing`: "n/a from A to B: the assistant cannot show the confirm form, so nothing was fetched". `tooLarge`, for each range: "n/a from A to B: the fetch needs about N requests, which is too many, so nothing was fetched", where N is `fill.estimate`. With `tooLarge`, when `year.year` is before the year of today, also tell me to review a newer year first, then this one, and that this works only when the assistant can show the confirm form. Offer no other way to fetch these days.',
         "- **Last day**: only when `lastDayOpen` is true, and `fill.asked` is not `yes` or there is a `fill.error`. Say that `coverage.activities.to`, the last day in the cache, can lack a session that came to Garmin after the last update of the cache. When `fill.asked` is `notNeeded` and the year is the year of today, also say that a dashboard update adds it.",
-        "- **Totals**: from `totals`: the sessions (`activities`), `activeDays`, `km`, `hours`, `ascentM` in metres, `calories` and `load`. When `estimatedLoads` is more than 0, say how many of the loads are estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions the recap leaves out because no one did them (a run slower than 20:00/km, or over 12 h at under 1 km/h, without a Garmin load): they count in no total.",
+        "- **Totals**: from `totals`: the sessions (`activities`), `activeDays`, `km`, `hours`, `ascentM` in metres, `calories` and `load`. When `estimatedLoads` is more than 0, say how many of the loads are estimates from heart rate. When `unlikelyTimes` is more than 0, say how many sessions the recap leaves out because no one did them (a run slower than 20:00/km, or over 12 h at under 1 km/h, unless Garmin gives a load for its moving time; strength and racket sports count their total time): they count in no total.",
         "- **Sports**: a table of `sports` in the given order: `sport`, `sessions`, `km`, `hours` and `load`. Then `topSport`, the sport with the most hours. When `hours` is null in each row, it is the sport with the most sessions: say so.",
         '- **Months**: a table of `months`: `month`, `sessions`, `activeDays`, `km`, `hours` and `load`. A month with `covered` = "none" is "n/a (not in the cache)" in each column. With "part", say that the month counts only its `days` days in the cache.',
         '- **Highlights**: `biggestMonth`, `biggestWeek` (its `monday`) and `bestBlock` (the best 4 weeks in a row: `from`, `to`, `sessions` and `value`). When `measure` is "load", they compare the load. When it is "hours", no session has a load: say it, and that they compare the hours. The weeks go from Monday to Sunday. A week counts only when all its 7 days are in the year and in the cache. Then `mostConsistentMonth`: `activeDays` of its `days` days, `sharePct` %. A month needs 14 days in the cache for this.',

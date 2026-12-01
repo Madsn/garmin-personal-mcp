@@ -651,7 +651,7 @@ out. To add one:
 | `yr.calories` | Calories |
 | `yr.estimates` | {n} estimate\|{n} estimates |
 | `yr.estimate` | estimate |
-| `yr.unlikely` | {n} session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load.\|{n} sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, without a Garmin load. |
+| `yr.unlikely` | {n} session is left out: a run slower than 20:00/km or over 12 hours at under 1 km/h, unless Garmin gives a load for its moving time (strength and racket sports count their total time).\|{n} sessions are left out: runs slower than 20:00/km or over 12 hours at under 1 km/h, unless Garmin gives a load for their moving time (strength and racket sports count their total time). |
 | `yr.month` | Month |
 | `yr.numbers` | Show the numbers |
 | `yr.partDays` | {n} day of data\|{n} days of data |
@@ -687,7 +687,7 @@ out. To add one:
 | `due.label` | Refresh missed |
 | `due.text` | The automatic refresh has not updated this page since {date}. The computer was perhaps off, or the refresh failed: ask your assistant to check the automatic refresh. |
 | `odd.label` | Sessions left out |
-| `odd.text` | These sessions are too long for their distance and have no Garmin load, so the charts and totals leave them out. The watch probably kept recording: correct or delete them in Garmin Connect. |
+| `odd.text` | These sessions are too long for their distance, so the charts and totals leave them out. A Garmin load keeps a session only when its time is a moving time: a strength or racket session counts its total time. The watch probably kept recording: correct or delete them in Garmin Connect. |
 | `news.label` | New in this version |
 | `news.text` | This page now uses version {version} of garmin-personal-mcp. |
 | `news.textNoVersion` | This page now uses a new version of garmin-personal-mcp. |

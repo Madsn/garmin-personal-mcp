@@ -129,6 +129,34 @@ async function weekChart(page: Page) {
   return { ...got, sets: got.sets.map((s) => ({ ...s, data: s.data.map(round) })) };
 }
 
+/** The data with one run of 50 hours (no Garmin load) and one slow vertical-km race (a load). */
+function leftOut() {
+  const runs = data.activities.filter((a: Record<string, unknown>) => a.type === "running");
+  const bad = runs.at(-1) as Record<string, unknown>;
+  // a vertical-km race is as slow, but its moving time has a Garmin load: it stays
+  const climb = runs.at(-2) as Record<string, unknown>;
+  const day = String(bad.start).slice(0, 10);
+  const left = {
+    ...data,
+    activities: data.activities.map((a: Record<string, unknown>) =>
+      a === bad
+        ? {
+            ...a,
+            name: "Forgot to stop",
+            km: 8.15,
+            duration: "49:40:00",
+            trainingLoad: undefined,
+          }
+        : a === climb
+          ? { ...a, name: "Vertical K", km: 2, duration: "50:00", trainingLoad: 180 }
+          : a,
+    ),
+    v: DASHBOARD_VERSION,
+    notes: [],
+  };
+  return { runs, day, left };
+}
+
 describe("overview widgets", () => {
   it("shows a tooltip on every chart", async () => {
     const { page, errors } = await open(browser, pageFile());
@@ -924,6 +952,27 @@ describe("overview widgets", () => {
       expect([...full.errors, ...short.errors]).toEqual([]);
     });
 
+    it("leaves a ride that no one did out of Load safety, as the digest does", async () => {
+      // 30 hours at under 1 km/h, with no Garmin load to keep it
+      const odd = bikeRide("2026-11-20", {
+        km: 5,
+        duration: "30:00:00",
+        avgHR: 140,
+        trainingLoad: undefined,
+      });
+      const acts = [...rides(), odd];
+      const { page, errors } = await show(acts, "#all@2026-11-23_2026-11-23");
+      expect(await kpiTexts(page, "loadSafety")).toMatchObject({
+        "Load · last 7 days": ["475", null],
+        "Monotony · 7 days": ["1.98", null],
+        "Strain · 7 days": ["942", null],
+      });
+      const out = digest({ ...data, ...WEEK, activities: acts, previousActivities: [] });
+      expect(out.load).toMatchObject({ last7Days: 475, monotony: 1.98, strain: 942.2 });
+      expect(out.unlikelyTimes).toBe(1);
+      expect(errors).toEqual([]);
+    });
+
     it("counts the activities before the window in the 7 days and gives the first week its ramp", async () => {
       const { page, errors } = await show(rides(), "#all@2026-11-16_2026-11-23");
       const get = async (label: string) =>
@@ -963,6 +1012,16 @@ describe("overview widgets", () => {
       expect(
         await notes(
           (await show([...rides(), bikeRide("2026-11-24", HR)], "#all@2026-11-09_2026-11-16")).page,
+        ),
+      ).not.toContain(ESTIMATED);
+      // in the week before the window, whose load gives the first week its ramp
+      expect(
+        await notes((await show([...rides(), bikeRide("2026-11-12", HR)], window)).page),
+      ).toContain(ESTIMATED);
+      // a window that starts with the data has no week before it: a ride before the data counts nowhere
+      expect(
+        await notes(
+          (await show([...rides(), bikeRide("2026-10-28", HR)], "#all@2026-11-02_2026-11-23")).page,
         ),
       ).not.toContain(ESTIMATED);
       // in the window
@@ -1635,30 +1694,24 @@ describe("type boards", () => {
     expect([...en.errors, ...italian.errors]).toEqual([]);
   });
 
+  it("lists in the left-out note only the names that the board shows", async () => {
+    const { runs, left } = leftOut();
+    const banner = "[role=region][aria-label='Sessions left out']";
+    const other = await open(browser, pageFile({ data: left }), {
+      hash: `#running~${encodeURIComponent(String(runs[0].name))}`,
+    });
+    expect(await other.page.$(banner)).toBeNull();
+    const same = await open(browser, pageFile({ data: left }), {
+      hash: "#running~Forgot%20to%20stop",
+    });
+    const items = await same.page.$$eval(`${banner} li`, (l) => l.map((x) => x.textContent));
+    expect(items).toHaveLength(1);
+    expect(items[0]).toContain("Forgot to stop");
+    expect([...other.errors, ...same.errors]).toEqual([]);
+  });
+
   it("leaves a run of 50 hours out of the charts and names it above the board", async () => {
-    const runs = data.activities.filter((a: Record<string, unknown>) => a.type === "running");
-    const bad = runs.at(-1) as Record<string, unknown>;
-    // a vertical-km race is as slow, but its moving time has a Garmin load: it stays
-    const climb = runs.at(-2) as Record<string, unknown>;
-    const day = String(bad.start).slice(0, 10);
-    const left = {
-      ...data,
-      activities: data.activities.map((a: Record<string, unknown>) =>
-        a === bad
-          ? {
-              ...a,
-              name: "Forgot to stop",
-              km: 8.15,
-              duration: "49:40:00",
-              trainingLoad: undefined,
-            }
-          : a === climb
-            ? { ...a, name: "Vertical K", km: 2, duration: "50:00", trainingLoad: 180 }
-            : a,
-      ),
-      v: DASHBOARD_VERSION,
-      notes: [],
-    };
+    const { runs, day, left } = leftOut();
     const { page, errors } = await open(browser, pageFile({ data: left }), { hash: "#running" });
     const banner = "[role=region][aria-label='Sessions left out']";
     expect(await page.$$eval(`${banner} li`, (l) => l.map((x) => x.textContent))).toEqual([
