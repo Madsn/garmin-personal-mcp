@@ -373,6 +373,19 @@ describe("guide", () => {
     expect(readFileSync("guide/custom-widgets.md", "utf8")).toContain(sentence);
   });
 
+  it("says in the widget reference which runs repeatedWorkouts counts", () => {
+    const sentence =
+      "the runs are those of isRunning(activity): the activities of the running board, and a row " +
+      "without sport whose type key ends in running";
+    for (const text of [WIDGET_API.replace(/\s+/g, " "), flat("guide/custom-widgets.md")]) {
+      const at = text.indexOf("repeatedWorkouts(activities)");
+      expect(text.slice(at, text.indexOf("workoutMetrics(activity)", at))).toContain(sentence);
+    }
+    expect(WIDGET_API).toContain(
+      "sportOf(typeKey), isRunning(activity) (true for the running board, and for a row without sport whose type key ends in running), seconds(",
+    );
+  });
+
   it("names each field of a whole year review in the widget reference, and no other at the top", () => {
     const all = { from: "2025-01-01", to: "2025-12-31" };
     const days = Array.from({ length: 31 }, (_, i) => i + 1);

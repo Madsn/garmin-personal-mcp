@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { digest } from "../../src/digest";
 import { en as enTexts } from "../../src/page/i18n/en";
 import { weeksOf } from "../../src/analytics/calc";
+import { addDays } from "../../src/dates";
 import { fitnessFatigueFrom, zonesOf } from "../../src/analytics/metrics";
 import { DASHBOARD_VERSION } from "../../src/prompts";
 import { data, open, pageFile } from "./page";
@@ -651,6 +652,43 @@ describe("overview widgets", () => {
       "30–59 min",
       "60–89 min",
       "90+ min",
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it("ends the runs of good weeks at the window's last week", async () => {
+    const { page, errors } = await open(browser, pageFile(), {
+      hash: "#all@2026-08-03_2026-08-31",
+    });
+    // the run that ends at the window's last week, from the days of the fixture
+    const upTo = weeksOf(data.start, data.end).filter((w) => w <= "2026-08-31");
+    const good = upTo.map(
+      (w) =>
+        new Set(
+          data.activities
+            .map((a: Record<string, unknown>) => String(a.start ?? "").slice(0, 10))
+            .filter((d: string) => d >= w && d <= addDays(w, 6)),
+        ).size >= 3,
+    );
+    let run = 0;
+    let best = 0;
+    for (const g of good) {
+      run = g ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    expect(run).toBeGreaterThan(0);
+    expect(run).toBeLessThan(12);
+    expect(
+      await page.$$eval(`[data-id=calendar] .kpi`, (k) =>
+        k.map((x) => [
+          x.querySelector(".kpi-label")!.textContent,
+          x.querySelector(".kpi-value")!.textContent,
+        ]),
+      ),
+    ).toEqual([
+      ["Active days a week", expect.any(String)],
+      ["Weeks in a row with 3+ days", String(run)],
+      ["Longest streak", String(best)],
     ]);
     expect(errors).toEqual([]);
   });

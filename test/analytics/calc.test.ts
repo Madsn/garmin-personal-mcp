@@ -160,9 +160,54 @@ describe("consistency", () => {
     expect(consistency(more, weeks, "2026-11-05")).toMatchObject({ average: 11 / 4, current: 3 });
   });
 
+  it("ends the runs at the last week of the window, and still counts the weeks before it", () => {
+    const r = consistency(acts, weeks, "2026-11-08", "2026-10-19", "2026-10-19");
+    expect(r).toMatchObject({ current: 1, longest: 1 });
+  });
+
+  it("looks back before the window", () => {
+    const r = consistency(acts, weeks, "2026-11-08", "2026-10-12", "2026-10-26");
+    expect(r).toMatchObject({ current: 2, longest: 2 });
+  });
+
+  it("keeps a week in progress out of the run when it is not good, also as the window's last week", () => {
+    const three = ["2026-10-19", "2026-10-26", "2026-11-02"];
+    expect(consistency(acts, three, "2026-11-04", "2026-10-19", "2026-11-02")).toMatchObject({
+      current: 2,
+      longest: 2,
+    });
+  });
+
+  it("ends a 1-week window at that week, in the past or at the last week", () => {
+    expect(consistency(acts, weeks, "2026-11-08", "2026-10-26", "2026-10-26")).toMatchObject({
+      current: 2,
+      longest: 2,
+    });
+    expect(consistency(acts, weeks, "2026-11-08", "2026-10-12", "2026-10-12")).toMatchObject({
+      current: 0,
+      longest: 1,
+    });
+    expect(consistency(acts, weeks, "2026-11-08", "2026-11-02", "2026-11-02")).toMatchObject({
+      current: 0,
+      longest: 2,
+    });
+  });
+
+  it("gives no run for a window that ends before the first week, or without activities", () => {
+    expect(consistency(acts, weeks, "2026-11-08", "2026-09-28", "2026-09-28")).toMatchObject({
+      current: 0,
+      longest: 0,
+    });
+    expect(consistency([], weeks, "2026-11-08", "2026-10-26", "2026-10-26")).toMatchObject({
+      days: [0, 0, 0, 0, 0],
+      current: 0,
+      longest: 0,
+    });
+  });
+
   it("ends a run at a done week below the goal, and averages only the window", () => {
     const r = consistency(acts, weeks, "2026-11-08", "2026-10-12", "2026-10-19");
-    expect(r).toMatchObject({ average: 2, current: 0, longest: 2 });
+    expect(r).toMatchObject({ average: 2, current: 1, longest: 1 });
     expect(consistency(acts, weeks, "2026-11-04", "2026-11-02", "2026-11-02").average).toBeNull();
     expect(consistency([], [], "2026-11-04")).toEqual({
       days: [],

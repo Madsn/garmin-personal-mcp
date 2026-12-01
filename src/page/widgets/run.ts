@@ -603,12 +603,9 @@ register({
     // a workout is the run name without the place that Garmin puts before it
     const workout = (a: Activity) =>
       typeof a.name === "string" ? calc.workoutOf(a.name) : undefined;
-    const count = new Map<string, number>();
-    for (const a of runs(ctx)) {
-      const w = workout(a);
-      if (w !== undefined) count.set(w, (count.get(w) ?? 0) + 1);
-    }
-    const names = [...count].filter(([, n]) => n > 1).map(([name]) => name);
+    const runsOf = ctx.activities.filter(calc.isRunning);
+    const count = calc.repeatedWorkouts(ctx.activities);
+    const names = [...count.keys()];
     if (names.length === 0) return ctx.empty(el, t("wt.none"));
     const key = `${ctx.board}/${ctx.id}`;
     const chosen = (chosenWorkouts.get(key) ?? []).filter((n) => names.includes(n));
@@ -623,11 +620,7 @@ register({
     const of = new Map(
       chosen.map((name) => [
         name,
-        calc.workoutSessions(
-          runs(ctx)
-            .filter((a) => workout(a) === name)
-            .toReversed(),
-        ),
+        calc.workoutSessions(runsOf.filter((a) => workout(a) === name).toReversed()),
       ]),
     );
     const sessions = (name: string) => of.get(name)!.sessions;

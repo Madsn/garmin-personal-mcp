@@ -34,8 +34,8 @@ import {
   type RunPlanMiss,
   type SplitKind,
   splitOf,
+  repeatedWorkouts,
   weeklyIntensity,
-  workoutOf,
 } from "./analytics/running";
 import { powerPerBeat, strokesPerLength, swimPace, swimTrend } from "./analytics/sports";
 import {
@@ -646,14 +646,9 @@ export function digest(data: Json): Digest {
 
 /** The number of runs of each workout (the run name without its place) that has more than one, most first. */
 function repeatedRuns(acts: Json[]): Record<string, number> {
-  const count = new Map<string, number>();
-  for (const a of acts) {
-    if (isRunning(a as Activity) && typeof a.name === "string") {
-      const w = workoutOf(a.name);
-      count.set(w, (count.get(w) ?? 0) + 1);
-    }
-  }
-  return Object.fromEntries([...count].filter(([, n]) => n > 1).toSorted((x, y) => y[1] - x[1]));
+  return Object.fromEntries(
+    [...repeatedWorkouts(acts as Activity[])].toSorted((x, y) => y[1] - x[1]),
+  );
 }
 
 /** The page's top set, as "70 kg x 6"; undefined for sets without weight. */

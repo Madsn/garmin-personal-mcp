@@ -208,6 +208,18 @@ export function workoutOf(name: string): string {
   return workout || name;
 }
 
+/** The workouts (run names without the place, `workoutOf`) run more than once, with their number of runs, in the order of their first run in `acts`. */
+export function repeatedWorkouts(acts: Activity[]): Map<string, number> {
+  const count = new Map<string, number>();
+  for (const a of acts) {
+    if (isRunning(a) && typeof a.name === "string") {
+      const w = workoutOf(a.name);
+      count.set(w, (count.get(w) ?? 0) + 1);
+    }
+  }
+  return new Map([...count].filter(([, n]) => n > 1));
+}
+
 type Lap = { km?: unknown; time?: unknown; intensity?: unknown } & Record<string, unknown>;
 const WORK = new Set(["active", "interval"]);
 /** The other parts of a structured workout. A free run has only work laps: its auto laps are "active" or "interval". */

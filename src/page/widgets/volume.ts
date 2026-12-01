@@ -457,7 +457,7 @@ register({
         };
       }),
     }));
-    // the runs of good weeks look past the window: a short window still shows the run that led into it
+    // the runs of good weeks end at the window's last week and look back before it: a short window still shows the run that led into it
     const all = weeksOf(ctx.data.start, ctx.data.end);
     const runs = consistency(
       ctx.ofType(ctx.data.activities),

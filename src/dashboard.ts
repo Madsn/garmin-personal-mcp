@@ -7,7 +7,7 @@ import { addDays, localToday } from "./dates";
 import { digest } from "./digest";
 import { log } from "./log";
 import { type Activity, isRunning, mondayOf } from "./analytics/calc";
-import { isLongRun, type LapPlanRow, workoutOf } from "./analytics/running";
+import { isLongRun, type LapPlanRow, repeatedWorkouts, workoutOf } from "./analytics/running";
 import type { PlanRow } from "./analytics/strength";
 import type { DayRange } from "./analytics/year";
 import {
@@ -483,9 +483,7 @@ export class GarminDashboard {
     const isRun = (a: Json) => isRunning(a as Activity);
     // runs of one workout share it, whatever place Garmin puts in their name
     const workout = (a: Json) => (typeof a.name === "string" ? workoutOf(a.name) : undefined);
-    const runNames = new Map<unknown, number>();
-    for (const a of acts.filter(isRun))
-      runNames.set(workout(a), (runNames.get(workout(a)) ?? 0) + 1);
+    const repeats = repeatedWorkouts(acts as Activity[]);
     // the activities come most recent first
     const lapped = new Map<unknown, number>();
     let strength = 0;
@@ -515,7 +513,7 @@ export class GarminDashboard {
         const longRun = isLongRun(a as Activity);
         let repeated = false;
         const w = workout(a);
-        if (workouts && isRun(a) && w !== undefined && runNames.get(w)! > 1) {
+        if (workouts && isRun(a) && w !== undefined && repeats.has(w)) {
           const newer = lapped.get(w) ?? 0;
           lapped.set(w, newer + 1);
           repeated = newer < WORKOUT_SESSIONS || (await this.tools.hasFit(id));

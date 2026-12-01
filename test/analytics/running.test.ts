@@ -10,6 +10,7 @@ import {
   planOfLaps,
   predictRaces,
   racePredictionsOf,
+  repeatedWorkouts,
   runPlanAdherence,
   weeklyFastest,
   weeklyIntensity,
@@ -543,6 +544,54 @@ describe("workout name", () => {
     expect(workoutOf("Tempo Run")).toBe("Tempo Run");
     expect(workoutOf("Riverside - ")).toBe("Riverside - ");
     expect(workoutOf(" - Intervals")).toBe(" - Intervals");
+  });
+});
+
+const run = (name: unknown) => ({ sport: "running", type: "running", name }) as Activity;
+
+describe("repeatedWorkouts", () => {
+  it("counts the runs of a workout whatever the place, and keeps only those that repeat", () => {
+    const acts = [
+      run("Riverside - Tempo"),
+      run("Park - Tempo"),
+      run("Easy Run"),
+      { sport: "cycling", type: "cycling", name: "Park - Tempo" } as Activity,
+    ];
+    expect([...repeatedWorkouts(acts)]).toEqual([["Tempo", 2]]);
+  });
+
+  it("lists the workouts in the order they first appear, not by count", () => {
+    const acts = [run("B"), run("A"), run("A"), run("A"), run("B")];
+    expect([...repeatedWorkouts(acts)]).toEqual([
+      ["B", 2],
+      ["A", 3],
+    ]);
+  });
+
+  it("keeps a workout used once out, and lists two names with equal counts in first-run order", () => {
+    const acts = [run("X"), run("Y"), run("Y"), run("X"), run("Once")];
+    expect([...repeatedWorkouts(acts)]).toEqual([
+      ["X", 2],
+      ["Y", 2],
+    ]);
+  });
+
+  it("finds a row without sport by its type key, and skips a name that is not a string", () => {
+    const acts = [
+      { type: "trail_running", name: "Old - Hills" } as Activity,
+      { type: "trail_running", name: "Hills" } as Activity,
+      { type: "cycling", name: "Hills" } as Activity,
+      { type: "cycling", name: "Hills" } as Activity,
+      run(undefined),
+      run(undefined),
+      run(5),
+      run(5),
+    ];
+    expect([...repeatedWorkouts(acts)]).toEqual([["Hills", 2]]);
+  });
+
+  it("gives an empty map for no activities", () => {
+    expect(repeatedWorkouts([]).size).toBe(0);
   });
 });
 

@@ -182,9 +182,10 @@ export const GOOD_WEEK = 3;
 
 /**
  * The days with a session in each of `weeks`, the average of the window `from` to `to`, and the runs
- * of good weeks (GOOD_WEEK days or more): the one up to now and the longest. A week that ends after
- * `end` is in progress: it counts in a run once it is good, and never in the average; the average is
- * null when the window has only that week.
+ * of good weeks (GOOD_WEEK days or more) up to the week `to`: the one that ends there and the
+ * longest; both look back before `from`. A week that ends after `end` is in progress: it counts in a
+ * run once it is good, and never in the average; the average is null when the window has only that
+ * week.
  */
 export function consistency(
   acts: Activity[],
@@ -205,6 +206,7 @@ export function consistency(
   let current = 0;
   let longest = 0;
   weeks.forEach((w, i) => {
+    if (w > to) return;
     const good = days[i]! >= GOOD_WEEK;
     if (!good && addDays(w, 6) > end) return;
     current = good ? current + 1 : 0;
