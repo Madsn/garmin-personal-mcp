@@ -34,7 +34,7 @@ const RECOVERY_CHUNK_DAYS = 31;
 const SLEEP_RANGE = "/sleep-service/sleep/dailySleepSummariesByDate";
 const SUMMARY_RANGE = "/usersummary-service/v2/dailysummaries";
 /** The newest sessions of each repeated run name whose laps are downloaded, for the workout trend. */
-export const WORKOUT_SESSIONS = 8;
+const WORKOUT_SESSIONS = 8;
 
 /** The weeks that getDashboardData covers for an asked number: 12 by default, 1 to 52. */
 export const weeksCovered = (weeks: number | undefined): number =>

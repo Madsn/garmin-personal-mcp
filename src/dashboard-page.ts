@@ -40,11 +40,11 @@ import { MODEL_ONLY, writeAtomically } from "./tools";
  * stay. The built-in languages block is written again on each update, so it has the server's texts.
  */
 
-export const DASHBOARD_FILE = "garmin-dashboard.html";
+const DASHBOARD_FILE = "garmin-dashboard.html";
 /** The user's custom widgets, in the data dir: every page from the template gets them. */
-export const LIBRARY_FILE = "widgets.json";
+const LIBRARY_FILE = "widgets.json";
 /** The dashboard page as an MCP App: hosts that show apps render it for showDashboard. */
-export const VIEW_URI = "ui://garmin-personal/dashboard.html";
+const VIEW_URI = "ui://garmin-personal/dashboard.html";
 const VIEW_MIME = "text/html;profile=mcp-app";
 const MAX_NOTES = 5;
 const REUSE_MS = 15 * 60_000;
@@ -212,7 +212,7 @@ export class UnwritableBlockError extends Error {
 }
 
 /** A block of the page that is not valid JSON or has the wrong shape; only a hand edit makes one. */
-export class BadBlockError extends Error {}
+class BadBlockError extends Error {}
 
 /** The JSON text of a block value. A depth check before the write fails at one depth, so the real write is caught. */
 function jsonOf(block: Block, value: unknown, space?: number): string {
@@ -598,7 +598,7 @@ export async function patchDue(path: string, due: string | undefined): Promise<v
 }
 
 /** Settings that the page can use; throws with what is wrong. */
-export function checkSettings(s: Settings): Settings {
+function checkSettings(s: Settings): Settings {
   const problems: string[] = [];
   const text = (key: "title" | "headline", max: number) => {
     const v = s[key];

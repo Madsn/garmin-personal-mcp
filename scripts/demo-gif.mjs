@@ -42,7 +42,7 @@ async function open(file) {
 }
 
 async function shot(page) {
-  await page.waitForTimeout(800); // the chart animations
+  await page.waitForTimeout(800); // the page settles: a drag and the layout, not the charts (they draw without animation)
   const file = join(dir, `frame-${frames.length}.png`);
   await page.screenshot({ path: file });
   frames.push(file);
@@ -171,7 +171,7 @@ await chat.evaluate(
   [readFileSync("dist/dashboard.html", "utf8"), blocks],
 );
 await chat.frames()[1].waitForSelector(".screen-mode");
-await chat.waitForTimeout(800); // the chart animations
+await chat.waitForTimeout(800); // the page layout settles, not the charts (they draw without animation)
 const still = join(dir, "chat.png");
 await chat.screenshot({ path: still });
 await browser.close();

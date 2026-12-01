@@ -651,7 +651,7 @@ const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
 /** MCP Apps visibility: only the model calls a tool. The page in the chat calls none, so code in it cannot. */
 export const MODEL_ONLY = { ui: { visibility: ["model"] } };
 /** A tool that reads Garmin and writes nothing: a tool that saves a .FIT file or a cache does not get it. */
-export const READ_ONLY = { readOnlyHint: true, openWorldHint: true };
+const READ_ONLY = { readOnlyHint: true, openWorldHint: true };
 
 export function registerTools(server: McpServer, tools: GarminTools): void {
   server.registerTool(

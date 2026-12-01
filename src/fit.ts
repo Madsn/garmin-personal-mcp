@@ -330,7 +330,7 @@ const STEP_NUMBERS = [
  * The plan the watch ran, from the workout messages: its name and its steps, in FIT units; null
  * without a workout or a step. A step with a field of the wrong type is left out.
  */
-export function planSteps(fit: Messages, stepNames = new Map<string, string>()) {
+function planSteps(fit: Messages, stepNames = new Map<string, string>()) {
   const workout = fit.workoutMesgs?.[0];
   const steps: PlanStep[] = [];
   for (const m of fit.workoutStepMesgs ?? []) {

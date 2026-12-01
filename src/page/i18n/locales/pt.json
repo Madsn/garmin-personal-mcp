@@ -462,7 +462,6 @@
   "wt.note": "Escolha até 3 treinos: corridas com o mesmo nome. O local que a Garmin põe antes de \" - \" não conta: \"Riverside - Drill Workout\" e \"Hillview - Drill Workout\" são um só treino. A barra Semanas no topo escolhe as semanas a comparar. Num treino estruturado (voltas que marcam aquecimento, descanso ou volta à calma), o ritmo, a FC, a cadência, a potência e a técnica de corrida vêm das voltas de esforço; senão, da corrida inteira. A queda é o ritmo da última repetição contra a primeira do mesmo passo do treino, quando as repetições têm a mesma distância ou duração. Voltas na meta é a parte das voltas com uma meta planejada que ficaram dentro dela; uma volta sem meta não conta. A variação é em pontos: de 50% a 75% são 25 pontos.",
   "wt.left": "{name}: {n} sessão não tem voltas de esforço e fica de fora, para comparar repetições com repetições. As sessões com voltas de esforço começam em {from}. Cada atualização baixa as voltas das últimas 8 corridas de cada treino e as guarda.|{name}: {n} sessões não têm voltas de esforço e ficam de fora, para comparar repetições com repetições. As sessões com voltas de esforço começam em {from}. Cada atualização baixa as voltas das últimas 8 corridas de cada treino e as guarda.",
   "w.setsPerCategory": "Séries por movimento",
-  "ex.sets": "Séries concluídas",
   "ex.setsN": "Séries: {n}",
   "sp.label": "Séries concluídas de cada movimento, por semana; as teclas de seta movem a seleção",
   "sp.noSetsDone": "Nenhuma série das semanas escolhidas tem repetições.",

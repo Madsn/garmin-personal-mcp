@@ -462,7 +462,6 @@
   "wt.note": "Pick up to 3 workouts: runs with the same name. The place that Garmin puts before \" - \" does not count: \"Riverside - Drill Workout\" and \"Hillview - Drill Workout\" are one workout. The Weeks bar at the top sets the weeks to compare. For a structured workout (laps that mark a warm-up, rest or cool-down), pace, HR, cadence, power and running form come from the work laps; else from the whole run. Fade is the pace of the last rep against the first of the same workout step, when the reps have the same distance or time. Laps on target is the share of the laps with a planned target that were inside it; a lap without a target does not count. Its change is in points: 50% to 75% is 25 points.",
   "wt.left": "{name}: {n} session has no work laps and is left out, so reps compare with reps. The sessions with work laps start on {from}. Each update downloads the laps of the last 8 runs of each workout and keeps them.|{name}: {n} sessions have no work laps and are left out, so reps compare with reps. The sessions with work laps start on {from}. Each update downloads the laps of the last 8 runs of each workout and keeps them.",
   "w.setsPerCategory": "Sets per movement",
-  "ex.sets": "Completed sets",
   "ex.setsN": "Sets: {n}",
   "sp.label": "Completed sets of each movement, by week; the arrow keys move",
   "sp.noSetsDone": "No set in the selected weeks has any reps.",

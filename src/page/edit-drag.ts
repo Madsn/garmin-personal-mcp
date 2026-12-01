@@ -201,7 +201,7 @@ export function keyMove(e: KeyboardEvent, grip: HTMLElement, on: KeyMove): void 
 }
 
 /** The columns of the grid now, the width of one, and the gap between them. */
-export function gridColumns(grid: Element): { cols: number; width: number; gap: number } {
+function gridColumns(grid: Element): { cols: number; width: number; gap: number } {
   const cs = getComputedStyle(grid);
   const cols = cs.gridTemplateColumns.split(" ").length;
   const gap = Number.parseFloat(cs.columnGap) || 0;

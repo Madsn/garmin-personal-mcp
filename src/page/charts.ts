@@ -106,7 +106,7 @@ export function themeCharts(language: string): void {
 const zeroBar = (i: TooltipItem<ChartType>) => i.element instanceof BarElement && i.raw === 0;
 
 /** The hover box leaves out the bars of 0 (a stacked week lists only its types), unless all are 0. */
-export function noZeroBars(
+function noZeroBars(
   item: TooltipItem<ChartType>,
   _i: number,
   items: TooltipItem<ChartType>[],
@@ -122,7 +122,7 @@ export type ChartConfig = ChartConfiguration<ChartType, Points>;
 /** A chart drawn from a {@link ChartConfig}. */
 export type PageChart = Chart<ChartType, Points>;
 
-export const CHART_TYPES = ["bar", "line", "scatter", "doughnut", "pie"];
+const CHART_TYPES = ["bar", "line", "scatter", "doughnut", "pie"];
 
 type Tick = (value: number) => unknown;
 

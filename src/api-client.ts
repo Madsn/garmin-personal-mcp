@@ -8,6 +8,8 @@ export const KEY_PAGE_URL = "https://connect.garmin.com/app/settings/personalApi
 const EXERCISE_CATALOGUE_URL = "https://connect.garmin.com/web-data/exercises/Exercises.json";
 /** Re-obtain the token a bit before the documented 24h validity. */
 const DEFAULT_TOKEN_TTL_MS = 23 * 3600_000;
+/** A longer token lifetime is not real; above it, the default applies. */
+const MAX_TOKEN_TTL_S = 30 * 24 * 3600;
 
 /** The text of a fetch error and its cause: undici gives the reason (ENOTFOUND, a TLS error) only in the cause. */
 function failure(e: unknown): string {
@@ -231,7 +233,10 @@ export class GarminApiClient {
     const expiresIn = asLong(json.expires_in) ?? asLong(json.expiresIn) ?? 0;
     this.#token = token;
     this.#expiresAt =
-      Date.now() + (expiresIn > 120 ? (expiresIn - 60) * 1000 : DEFAULT_TOKEN_TTL_MS);
+      Date.now() +
+      (expiresIn > 120 && expiresIn <= MAX_TOKEN_TTL_S
+        ? (expiresIn - 60) * 1000
+        : DEFAULT_TOKEN_TTL_MS);
     log(
       "INFO",
       `Obtained Garmin access token, valid until ${new Date(this.#expiresAt).toISOString()}`,

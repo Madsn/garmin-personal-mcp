@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { Profile } from "@garmin/fitsdk";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -20,6 +22,25 @@ const ALL = { en, ...BUILT_IN };
 addLanguages(BUILT_IN);
 
 describe("catalogues", () => {
+  it("uses each text of the English catalogue in the page code", () => {
+    const files = execFileSync("git", ["ls-files", "-z", "--", "src/page"], { encoding: "utf8" })
+      .split("\0")
+      .filter((f) => /\.(ts|html|css)$/.test(f) && !f.startsWith("src/page/i18n/locales/"));
+    const code = files.map((f) => readFileSync(f, "utf8")).join("\n");
+    // keys built at run time: `prefix.${...}` or "prefix." + ...; the three groups of garminWord
+    // (src/page/widgets/ui.ts) build theirs as `${group}.${word}`, which the pattern cannot see
+    const prefixes = [
+      ...code.matchAll(/[`"']([A-Za-z]\w*(?:\.\w+)*\.)(?:\$\{|["']\s*\+)/g),
+      ...["hrvStatus.", "lapType.", "teLabel."].map((p) => [p, p]),
+    ].map((m) => m[1]);
+    const unused = Object.keys(en).filter(
+      (k) =>
+        !['"', "'", "`"].some((q) => code.includes(q + k + q)) &&
+        !prefixes.some((p) => k.startsWith(p)),
+    );
+    expect(unused).toEqual([]);
+  });
+
   it("has only English in the page script", async () => {
     vi.resetModules();
     const fresh = await import("../../src/page/i18n");

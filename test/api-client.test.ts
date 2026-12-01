@@ -155,6 +155,13 @@ describe("token", () => {
     ["the text 0x258", "0x258", 23 * 3600_000],
     ["the boolean true", true, 23 * 3600_000],
     ["the number 1e30", 1e30, 23 * 3600_000],
+    ["the number 2592000 (30 days)", 2_592_000, (2_592_000 - 60) * 1000],
+    ["the number 2592001", 2_592_001, 23 * 3600_000],
+    ["the number 9e12, a safe integer past the last date", 9e12, 23 * 3600_000],
+    ["the number 121", 121, 61_000],
+    ["the number 120", 120, 23 * 3600_000],
+    ["the number 0", 0, 23 * 3600_000],
+    ["the number -600", -600, 23 * 3600_000],
   ])("reads expires_in given as %s", async (_, expiresIn, renewAt) => {
     vi.useFakeTimers({ now: 0 });
     mockFetch(tokenJson({ access_token: "tok", expires_in: expiresIn }), ok({}));

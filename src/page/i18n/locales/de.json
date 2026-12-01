@@ -462,7 +462,6 @@
   "wt.note": "Wähle bis zu 3 Einheiten: Läufe mit demselben Namen. Der Ort, den Garmin vor \" - \" setzt, zählt nicht: \"Riverside - Drill Workout\" und \"Hillview - Drill Workout\" sind eine Einheit. Die Leiste Wochen oben wählt die Wochen zum Vergleichen. Bei einem strukturierten Training (Runden für Aufwärmen, Pause oder Auslaufen) kommen Pace, HF, Kadenz, Leistung und Laufstil aus den Belastungsrunden, sonst aus dem ganzen Lauf. Der Abfall ist die Pace der letzten Wiederholung gegenüber der ersten desselben Trainingsschritts, wenn die Wiederholungen dieselbe Distanz oder Dauer haben. Runden im Ziel ist der Anteil der Runden mit geplantem Ziel, die darin lagen; eine Runde ohne Ziel zählt nicht. Die Änderung ist in Punkten: 50% zu 75% sind 25 Punkte.",
   "wt.left": "{name}: {n} Einheit hat keine Belastungsrunden und fehlt, damit Wiederholungen mit Wiederholungen verglichen werden. Die Einheiten mit Belastungsrunden beginnen am {from}. Jedes Update lädt die Runden der letzten 8 Läufe jeder Einheit und behält sie.|{name}: {n} Einheiten haben keine Belastungsrunden und fehlen, damit Wiederholungen mit Wiederholungen verglichen werden. Die Einheiten mit Belastungsrunden beginnen am {from}. Jedes Update lädt die Runden der letzten 8 Läufe jeder Einheit und behält sie.",
   "w.setsPerCategory": "Sätze pro Bewegung",
-  "ex.sets": "Absolvierte Sätze",
   "ex.setsN": "Sätze: {n}",
   "sp.label": "Abgeschlossene Sätze jeder Bewegung, nach Woche; die Pfeiltasten bewegen",
   "sp.noSetsDone": "Kein Satz in den gewählten Wochen hat Wiederholungen.",
