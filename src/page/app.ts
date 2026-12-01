@@ -635,7 +635,9 @@ function zoomChip(): HTMLElement {
   const fill = (z: Zoom) => {
     // Reset goes away with the zoom: keep the focus in the window bar
     const back = chip.contains(document.activeElement) && !z;
-    chip.hidden = !z;
+    // a live region that shows up with its text is often not read: it stays, out of sight
+    chip.classList.toggle("sr-only", !z);
+    reset.hidden = !z;
     range.textContent = z
       ? t("zoom.range", {
           from: fmt.day(shown[z.lo]),

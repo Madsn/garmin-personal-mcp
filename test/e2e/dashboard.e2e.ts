@@ -2073,8 +2073,6 @@ describe("recovery trend widget", () => {
   });
 });
 
-/** An indoor ride on a day; `extra` adds fields. */
-
 const SPORT_TOKENS = [
   "running",
   "strengthTraining",

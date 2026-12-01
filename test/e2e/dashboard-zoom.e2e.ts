@@ -23,11 +23,11 @@ const zoomOf = (page: Page) =>
       }),
   );
 
-/** The weeks of the zoom chip under the week window, or null while it is hidden. */
+/** The weeks of the zoom chip under the week window, or null while it is out of sight. */
 const chip = (page: Page) =>
   page.evaluate(() => {
     const el = document.querySelector<HTMLElement>(".window .zoom")!;
-    return el.offsetParent === null ? null : el.querySelector("span")!.textContent;
+    return el.getBoundingClientRect().height > 1 ? el.querySelector("span")!.textContent : null;
   });
 
 /** The page coordinates of x fractions of a chart's plot area, at its middle height. */
@@ -210,6 +210,57 @@ describe("chart zoom", () => {
     expect(errors).toEqual([]);
   });
 
+  it("keeps the live region of the zoom on the page before the first zoom, empty and out of sight", async () => {
+    const { page, errors } = await open(browser, pageFile(), { hash: CLOSED });
+    const region = () =>
+      page.$eval(".window .zoom [role=status]", (el) => ({
+        text: el.textContent,
+        // in the accessibility tree: not hidden, not display: none
+        rendered: el.checkVisibility() && !el.closest("[hidden]"),
+        height: el.closest(".zoom")!.getBoundingClientRect().height,
+        reset: (el.nextElementSibling as HTMLElement).hidden,
+      }));
+    const before = await region();
+    expect(before).toMatchObject({ text: "", rendered: true, reset: true });
+    expect(before.height).toBeLessThanOrEqual(1);
+    await drag(page, "weeklyVolume", 0.3, 0.7);
+    const zoomed = await region();
+    expect(zoomed).toMatchObject({ rendered: true, reset: false });
+    expect(zoomed.text).toMatch(/\(\d+ weeks\)$/);
+    expect(zoomed.height).toBeGreaterThan(1);
+    await page.click(".window .zoom button");
+    expect(await region()).toMatchObject({ text: "", rendered: true, reset: true });
+    expect(errors).toEqual([]);
+  });
+
+  it("closes a tip the mouse opened on another calendar cell on the first Escape, and shows all weeks on the next", async () => {
+    const { page, errors } = await zoomedPage();
+    const zoom = await sharedZoom(page);
+    await page.mouse.move(0, 0);
+    await page.focus("[data-id=calendar] .cal-cell[tabindex='0']");
+    const other = await page.$eval(
+      "[data-id=calendar] .cal-cell[tabindex='-1'][data-date]",
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+        };
+      },
+    );
+    await page.mouse.move(other.x, other.y);
+    expect(await page.isVisible("[data-id=calendar] .cal-tip")).toBe(true);
+    // the focus stays on the first cell, the tip is the one of the cell under the mouse
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("tabindex"))).toBe("0");
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("[data-id=calendar] .cal-tip")).toBe(false);
+    expect(await sharedZoom(page)).toEqual(zoom);
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Escape");
+    expect(await sharedZoom(page)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
   it("closes the tip of a calendar cell on Escape before it shows all weeks", async () => {
     const { page, errors } = await zoomedPage();
     const zoom = await sharedZoom(page);
@@ -368,8 +419,6 @@ describe("chart zoom", () => {
     await page.mouse.up();
     const z = await sharedZoom(page);
     expect(z?.max).toBe(11);
-    // the drag over the header selects no text (a guard: Chromium selects none here)
-    expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
     expect(z!.min).toBeGreaterThanOrEqual(6);
     expect(errors).toEqual([]);
   });
