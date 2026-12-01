@@ -342,6 +342,8 @@ export function heatGrid(
       const cell = (e.target as HTMLElement).closest<HTMLElement>(".cal-cell[data-i]");
       if (!cell) return;
       if (e.key === "Escape") {
+        // Escape here closes the tip, it does not reset the zoom or leave edit mode
+        if (!tip.hidden) e.stopPropagation();
         tip.hidden = true;
         return;
       }

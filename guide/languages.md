@@ -373,6 +373,8 @@ out. To add one:
 | `cal.longest` | Longest streak |
 | `cal.days` | Days |
 | `cal.week` | Week of {date} |
+| `zoom.reset` | Reset |
+| `zoom.range` | {from} – {to} ({n} week)\|{from} – {to} ({n} weeks) |
 | `cal.activeDays` | {n} active day\|{n} active days |
 | `m.label` | Measure |
 | `skip` | Skip to the board |

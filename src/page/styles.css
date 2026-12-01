@@ -548,6 +548,16 @@
     display: none;
     justify-self: start;
   }
+  /* the weeks a drag on a chart zoomed into, under the week window */
+  .zoom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
   .count {
     font-size: 11px;
     background: var(--panel2);
@@ -656,6 +666,9 @@
     .window {
       display: grid;
       gap: 8px;
+      & .zoom {
+        margin-top: 0;
+      }
     }
     .window-toggle {
       display: inline-flex;
@@ -833,6 +846,12 @@
   .chart {
     position: relative;
     width: 100%;
+  }
+  /* a drag selects weeks: only a mouse can, touch scrolls the page */
+  @media (pointer: fine) {
+    .chart.zooms canvas {
+      cursor: crosshair;
+    }
   }
   .empty {
     margin: 8px 0;

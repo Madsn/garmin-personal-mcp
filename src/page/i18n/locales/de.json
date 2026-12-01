@@ -313,6 +313,8 @@
   "cal.longest": "Längste Serie",
   "cal.days": "Tage",
   "cal.week": "Woche vom {date}",
+  "zoom.reset": "Zurücksetzen",
+  "zoom.range": "{from} – {to} ({n} Woche)|{from} – {to} ({n} Wochen)",
   "cal.activeDays": "{n} aktiver Tag|{n} aktive Tage",
   "m.label": "Messwert",
   "skip": "Zum Board springen",

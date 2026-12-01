@@ -313,6 +313,8 @@
   "cal.longest": "Maior sequência",
   "cal.days": "Dias",
   "cal.week": "Semana de {date}",
+  "zoom.reset": "Repor",
+  "zoom.range": "{from} – {to} ({n} semana)|{from} – {to} ({n} semanas)",
   "cal.activeDays": "{n} dia ativo|{n} dias ativos",
   "m.label": "Medida",
   "skip": "Pular para o quadro",

@@ -289,6 +289,13 @@ last week. The page has whole weeks: its data starts on the Monday of its first 
 readiness, fitness age and the 14-day recovery widgets. On a phone the window folds into one control,
 for example **Last 12 weeks**, and the header stays at the top while you scroll.
 
+To look closer at some weeks, drag the mouse across a weekly chart. All the weekly charts then show
+only those weeks, and a line under the window gives the zoomed weeks. **Reset**, a double-click on a
+chart or Esc shows all the weeks again. The zoom changes only the weekly bar and line charts: the
+numbers, the tables, the calendar and the day charts keep the whole window. The zoom stays when you
+change the theme, the language or the board, and goes when you change the window. A drag needs a
+mouse; on a touch screen a swipe scrolls the page.
+
 Below the window, **Activity names** shows only the activities with the names you choose, for
 example the sessions of a training plan. It opens a list of the names of the window on the current
 board, the most frequent first, with a search. The chosen names show next to the button: ✕ removes

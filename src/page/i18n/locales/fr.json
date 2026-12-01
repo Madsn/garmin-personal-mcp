@@ -313,6 +313,8 @@
   "cal.longest": "Plus longue série",
   "cal.days": "Jours",
   "cal.week": "Semaine du {date}",
+  "zoom.reset": "Réinitialiser",
+  "zoom.range": "{from} – {to} ({n} semaine)|{from} – {to} ({n} semaines)",
   "cal.activeDays": "{n} jour actif|{n} jours actifs",
   "m.label": "Mesure",
   "skip": "Aller au tableau",

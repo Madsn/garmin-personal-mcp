@@ -21,6 +21,7 @@ import {
   type TooltipItem,
   type LegendElement,
   type LegendItem,
+  type Plugin,
 } from "chart.js";
 import { h } from "./dom";
 import { token } from "./theme";
@@ -233,7 +234,163 @@ function dataTable(config: ChartConfig, title: string): HTMLElement {
   );
 }
 
-export function chart(el: HTMLElement, config: ChartConfig, height = 220): PageChart {
+// ------------------------------------------------------------------ drag to zoom
+
+/** The weeks the weekly charts show, as offsets into the window; null shows all of them. */
+export type Zoom = { lo: number; hi: number } | null;
+let zoom: Zoom = null;
+let zoomKey = "";
+/** Called after each zoom change, e.g. to show the zoomed weeks. */
+let zoomChanged: (z: Zoom) => void = () => {};
+/** The weekly charts on the page. */
+const weekly: PageChart[] = [];
+/** A drag on a chart: where it started and where the pointer is, in canvas px. */
+const drags = new WeakMap<PageChart, { x0: number; x1: number }>();
+/** Charts whose next click ends a drag: it is not a click on the chart. */
+const dragged = new WeakSet<PageChart>();
+/** A drag shorter than this, in px, is a click. */
+const MIN_DRAG = 8;
+
+/**
+ * The week window of the page, before each render. The zoom stays for the same window (a theme, a
+ * language, a tab) and goes for a new one.
+ */
+export function zoomWindow(windowKey: string): void {
+  if (windowKey !== zoomKey) zoom = null;
+  zoomKey = windowKey;
+}
+
+/** Calls fn after each zoom change. */
+export function onZoom(fn: (z: Zoom) => void): void {
+  zoomChanged = fn;
+}
+
+/** The zoomed weeks, as offsets into the window; null when all weeks show. */
+export const zoomed = (): Zoom => zoom;
+
+/** A chart with a bar or point per week of the window, on a category x axis. */
+function isWeekly(config: ChartConfig, weeks: readonly string[]): boolean {
+  const labels = config.data.labels;
+  const x = (config.options?.scales as Record<string, { type?: string }> | undefined)?.x;
+  // a pie, doughnut or radar chart has no x axis to zoom, even with the week labels
+  return (
+    ["bar", "line"].includes(config.type) &&
+    config.options?.indexAxis !== "y" &&
+    (x?.type ?? "category") === "category" &&
+    weeks.length > 2 &&
+    labels?.length === weeks.length &&
+    // a custom widget may leave out the * of the week in progress
+    labels.every((l, i) => l === weeks[i] || `${String(l)}*` === weeks[i])
+  );
+}
+
+/** The x axis of a chart, with the zoomed weeks or all of them. */
+function zoomAxis(scales: Record<string, { min?: unknown; max?: unknown }>): void {
+  scales.x ??= {};
+  if (zoom) Object.assign(scales.x, { min: zoom.lo, max: zoom.hi });
+  else {
+    delete scales.x.min;
+    delete scales.x.max;
+  }
+}
+
+/** Shows these weeks, as offsets into the window, on every weekly chart; null shows all. */
+export function setZoom(next: Zoom): void {
+  zoom = next;
+  for (const c of weekly) {
+    zoomAxis(c.options.scales as Record<string, { min?: unknown; max?: unknown }>);
+    c.update("none");
+  }
+  zoomChanged(zoom);
+}
+
+/** Drag across a weekly chart with the mouse to show only those weeks. Touch keeps the page scroll. */
+const dragZoom: Plugin<ChartType> = {
+  id: "dragZoom",
+  afterInit(ch) {
+    const c = ch as PageChart;
+    const canvas = c.canvas;
+    const xOf = (e: PointerEvent) => e.clientX - canvas.getBoundingClientRect().left;
+    const move = (e: PointerEvent) => {
+      const d = drags.get(c);
+      // a render during the drag destroys the chart
+      if (!d || !c.canvas) return;
+      d.x1 = Math.min(c.chartArea.right, Math.max(c.chartArea.left, xOf(e)));
+      c.tooltip?.setActiveElements([], { x: 0, y: 0 });
+      c.draw();
+    };
+    const end = (e: PointerEvent) => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", end);
+      removeEventListener("pointercancel", end);
+      const d = drags.get(c);
+      drags.delete(c);
+      if (!c.canvas) return;
+      if (!d || e.type === "pointercancel") return void c.draw();
+      const [a, b] = [d.x0, d.x1].toSorted((p, q) => p - q);
+      if (b - a >= MIN_DRAG) {
+        // the click that follows the mouse up, if it lands on the canvas
+        dragged.add(c);
+        setTimeout(() => dragged.delete(c));
+      }
+      const x = c.scales.x;
+      const last = (c.data.labels?.length ?? 0) - 1;
+      const lo = Math.max(0, Math.round(x.getValueForPixel(a) ?? 0));
+      const hi = Math.min(last, Math.round(x.getValueForPixel(b) ?? last));
+      // a short drag is a click; a zoom shows two weeks at least
+      if (b - a < MIN_DRAG || hi <= lo) c.draw();
+      else setZoom({ lo, hi });
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      const { left, right, top, bottom } = c.chartArea;
+      const x = xOf(e);
+      const y = e.clientY - canvas.getBoundingClientRect().top;
+      // the legend and the axes keep their clicks
+      if (x < left || x > right || y < top || y > bottom) return;
+      drags.set(c, { x0: x, x1: x });
+      // on the window, so a drag that leaves the chart still ends
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", end);
+      addEventListener("pointercancel", end);
+    });
+    canvas.addEventListener("dblclick", () => {
+      if (zoom) setZoom(null);
+    });
+  },
+  beforeEvent(ch, args) {
+    const c = ch as PageChart;
+    if (args.event.type === "click" && dragged.delete(c)) return false;
+    // no hover box while a drag selects weeks
+    return drags.has(c) ? false : undefined;
+  },
+  afterDraw(ch) {
+    const d = drags.get(ch as PageChart);
+    if (!d) return;
+    const { top, bottom } = ch.chartArea;
+    const [a, b] = [d.x0, d.x1].toSorted((p, q) => p - q);
+    const g = ch.ctx;
+    g.save();
+    g.fillStyle = token("accent");
+    g.globalAlpha = 0.18;
+    g.fillRect(a, top, b - a, bottom - top);
+    g.globalAlpha = 1;
+    g.strokeStyle = token("accent");
+    g.strokeRect(a + 0.5, top + 0.5, Math.max(0, b - a - 1), bottom - top - 1);
+    g.restore();
+  },
+};
+
+/**
+ * A chart in el. With the week labels of the window, a chart that has one bar or point per week
+ * zooms with the others when the mouse drags across it.
+ */
+export function chart(
+  el: HTMLElement,
+  config: ChartConfig,
+  height = 220,
+  weeks: readonly string[] = [],
+): PageChart {
   // Chart.js builds the chart only when the canvas is in the page, after the widget's try/catch:
   // check the types now, so a wrong type shows in the widget's tile
   const types = [config.type, ...config.data.datasets.map((d) => d.type)].filter(Boolean);
@@ -246,16 +403,29 @@ export function chart(el: HTMLElement, config: ChartConfig, height = 220): PageC
     (el.closest(".multiple")?.querySelector("h3") ?? el.closest(".tile")?.querySelector("h2"))
       ?.textContent ?? "";
   const canvas = h("canvas", { "aria-hidden": "true" });
+  const zooms = isWeekly(config, weeks);
   el.append(
-    h("div", { class: "chart", style: `height:${height}px` }, canvas, dataTable(config, title)),
+    h(
+      "div",
+      { class: zooms ? "chart zooms" : "chart", style: `height:${height}px` },
+      canvas,
+      dataTable(config, title),
+    ),
   );
+  if (zooms) {
+    config.options ??= {};
+    zoomAxis((config.options.scales ??= {}) as Record<string, { min?: unknown; max?: unknown }>);
+    config.plugins = [...(config.plugins ?? []), dragZoom];
+  }
   const c = new Chart(canvas, config);
   live.push(c);
+  if (zooms) weekly.push(c);
   return c;
 }
 
 export function destroyCharts(): void {
   for (const c of live.splice(0)) c.destroy();
+  weekly.length = 0;
 }
 
 export { Chart };

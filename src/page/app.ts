@@ -15,7 +15,17 @@ import {
   weeksOf,
 } from "../analytics/calc";
 import { CATALOGUE } from "./catalogue";
-import { Chart, chart, destroyCharts, themeCharts } from "./charts";
+import {
+  Chart,
+  chart,
+  destroyCharts,
+  onZoom,
+  setZoom,
+  themeCharts,
+  type Zoom,
+  zoomed,
+  zoomWindow,
+} from "./charts";
 import { announce, h, keepFocus } from "./dom";
 import { dragTile, keyMove, resizeTile } from "./edit-drag";
 import { icon, logo } from "./icons";
@@ -70,7 +80,7 @@ import {
 } from "./registry";
 import { type Settings, readSettings } from "./settings";
 import { formatHash, parseHash, type View } from "./state";
-import { rangeDays, typeName } from "./widgets/ui";
+import { rangeDays, typeName, weekLabel } from "./widgets/ui";
 import { DEFAULT_THEME, openingTheme, store, THEMES, themeKey, token } from "./theme";
 import "./widgets";
 
@@ -206,6 +216,9 @@ export function start(): void {
     if (menu) {
       menu.open = false;
       menu.querySelector("summary")!.focus();
+    } else if (zoomed() && !document.querySelector("dialog[open]")) {
+      // before edit mode: Escape shows all weeks again, a second one leaves edit mode
+      setZoom(null);
     } else if (editing && !document.querySelector("dialog[open]")) {
       e.preventDefault(); // else the same key closes the dialog that discard opens
       discard();
@@ -237,6 +250,8 @@ function render(): void {
   const app = document.getElementById("app")!;
   destroyCharts();
   themeCharts(lang);
+  // a new week window shows all its weeks again; a theme, language or tab keeps the zoom
+  zoomWindow(`${view.from}_${view.to}`);
   document.title = pageTitle();
   if (!G.data) {
     app.replaceChildren(
@@ -603,7 +618,39 @@ function windowBar(inProgress: boolean): HTMLElement {
     ),
     inProgress && h("span", { class: "muted small" }, t("inProgress")),
   );
-  return h("div", { class: "window" }, toggle, bar);
+  return h("div", { class: "window" }, toggle, bar, zoomChip());
+}
+
+/** The weeks that a drag on a weekly chart zoomed into, and Reset: outside the bar that a phone folds. */
+function zoomChip(): HTMLElement {
+  const shown = weeks.filter((w) => w >= view.from && w <= view.to);
+  // the live region has the weeks only, so a screen reader does not read the button
+  const range = h("span", { role: "status" });
+  const reset = h(
+    "button",
+    { type: "button", class: "chip", onclick: () => setZoom(null) },
+    t("zoom.reset"),
+  );
+  const chip = h("div", { class: "zoom" }, range, reset);
+  const fill = (z: Zoom) => {
+    // Reset goes away with the zoom: keep the focus in the window bar
+    const back = chip.contains(document.activeElement) && !z;
+    chip.hidden = !z;
+    range.textContent = z
+      ? t("zoom.range", {
+          from: fmt.day(shown[z.lo]),
+          to: fmt.day(shown[z.hi]),
+          n: z.hi - z.lo + 1,
+        })
+      : "";
+    if (back)
+      [...document.querySelectorAll<HTMLElement>(".window button")]
+        .find((b) => b.offsetParent !== null)
+        ?.focus();
+  };
+  fill(zoomed());
+  onZoom(fill);
+  return chip;
 }
 
 /** The activity names to show, e.g. the sessions of a training plan; none shows every activity. */
@@ -1055,7 +1102,7 @@ function ctxFor(data: Data, inst: Instance): Ctx {
   // the name filter too, so a comparison with the weeks before compares the same sessions
   const ofType = <A extends Activity>(acts: A[]) =>
     named(type !== "all" ? acts.filter((a) => groupOf(a) === type) : acts, view.names);
-  return {
+  const ctx: Ctx = {
     data,
     id: inst.id,
     board: view.tab,
@@ -1071,7 +1118,14 @@ function ctxFor(data: Data, inst: Instance): Ctx {
     t,
     fmt,
     calc: { ...calc, ...metrics, ...running, ...strength, ...sports },
-    chart,
+    // the week labels make a weekly chart zoom with the others
+    chart: (el, config, height) =>
+      chart(
+        el,
+        config,
+        height,
+        ctx.weeks.map((w) => weekLabel(ctx, w)),
+      ),
     color: (name: string) => token(name) || token("generic"),
     text: (key, params = {}) =>
       (widgetText(widget(inst.widget)?.texts, lang, key) ?? key).replace(
@@ -1087,6 +1141,7 @@ function ctxFor(data: Data, inst: Instance): Ctx {
     },
     refresh: render,
   };
+  return ctx;
 }
 
 // ------------------------------------------------------------------ edit mode
