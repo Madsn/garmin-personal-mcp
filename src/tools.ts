@@ -530,6 +530,25 @@ export function firstArray(json: unknown): unknown[] | undefined {
   return undefined;
 }
 
+// Windows refuses to replace a file that another process holds open, such as a virus scanner, a
+// search indexer or a sync client, mostly for some milliseconds. Try again for about 0.5 s on the
+// codes that graceful-fs retries; other platforms replace an open file, so they try once.
+const RENAME_TRIES = 5;
+const HELD = new Set(["EPERM", "EBUSY", "EACCES"]);
+
+async function renameRetried(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      const held =
+        e instanceof Error && "code" in e && typeof e.code === "string" && HELD.has(e.code);
+      if (process.platform !== "win32" || !held || attempt === RENAME_TRIES) throw e;
+      await new Promise((done) => setTimeout(done, 50 * attempt));
+    }
+  }
+}
+
 /**
  * Writes a temp file and moves it into place, so a stopped process never leaves a half-written file. A link stays
  * a link and an existing file keeps its mode. A new file gets `newMode`, private (0600) by default, and a folder
@@ -550,7 +569,7 @@ export async function writeAtomically(
     await writeFile(tmp, data, { mode });
     // writeFile's mode goes through the umask. Windows has no modes
     if (process.platform !== "win32") await chmod(tmp, mode);
-    await rename(tmp, real);
+    await renameRetried(tmp, real);
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
