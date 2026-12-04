@@ -249,6 +249,13 @@ Over stdio only you can call them. The other tools, `showDashboard` and `downloa
 file in the fit folder of the data dir) included, stay. To get the write tools over HTTP, set
 `GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1`, only when the token stays with you.
 
+The prompts still name these tools. Without them, the prompts that write or change a page
+(`training-dashboard`, `training-dashboard-update`, `dashboard-setup`,
+`dashboard-widget`, `dashboard-language`) cannot do their work, and the review
+prompts that start with `writeDashboard` and `preview` (`train-today`, `week-review`,
+`race-readiness`, `swim-readiness`, `block-review`) have no such tool: the assistant can use
+`getDashboardData` for the same data, which is larger. The other prompts work as over stdio.
+
 The server refuses to start without a bearer token. Set `GARMIN_MCP_HTTP_TOKEN`, or
 `GARMIN_MCP_HTTP_TOKEN_FILE` with a file that only you can read (`chmod 600`). A file that other
 users can read is refused (this check does not run on Windows). The token has at least 16
