@@ -1,5 +1,7 @@
+import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Config } from "./config";
+import { otherUsersCanRead, shellArg } from "./key-file";
 import { log } from "./log";
 
 const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
@@ -293,7 +295,27 @@ export class GarminApiClient {
         `The API key file has more than the key (spaces, line breaks or other characters): ${file}`,
       );
     }
+    warnIfReadable(file);
     return { key, from: "file", file };
+  }
+}
+
+/** The key files that the log already names: one warning for each file in a process. */
+const warned = new Set<string>();
+
+/** Warns, once, that other users can read the key file. It never stops the call, and never has the key. */
+function warnIfReadable(file: string): void {
+  if (process.platform === "win32" || warned.has(file)) return;
+  try {
+    const mode = statSync(file).mode;
+    if (!otherUsersCanRead(mode)) return;
+    warned.add(file);
+    log(
+      "WARN",
+      `The API key file can be read by other users: ${file}. Run: chmod 600 ${shellArg(file)}`,
+    );
+  } catch {
+    // the key was read: a stat that fails changes nothing
   }
 }
 

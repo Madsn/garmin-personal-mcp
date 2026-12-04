@@ -10,6 +10,7 @@ import { GarminApiClient, KEY_PAGE_URL, KeyRefusedError } from "./api-client";
 import { type Config, loadConfig } from "./config";
 import { isCache } from "./dashboard";
 import { type DashboardWriter, isDay, pageInfo } from "./dashboard-page";
+import { otherUsersCanRead, shellArg } from "./key-file";
 import { LOG_DIR } from "./log";
 import {
   type AutoRefresh,
@@ -425,13 +426,6 @@ interface Check {
   text: string;
 }
 
-/** A path for a POSIX shell. `~/` stays outside the quotes, or the shell does not expand it. */
-function shellArg(path: string): string {
-  if (/^[\w./~-]+$/.test(path)) return path;
-  const tilde = path.startsWith("~/") ? "~/" : "";
-  return `${tilde}'${path.slice(tilde.length).replaceAll("'", `'\\''`)}'`;
-}
-
 /** The key file: it is there when it is needed, and on macOS and Linux only the user can read it. */
 function keyFileCheck(
   file: string,
@@ -466,7 +460,7 @@ function keyFileCheck(
   if (platform === "win32") {
     return { ok: true, name, text: `${file} (who can read it is not checked on Windows)` };
   }
-  if ((mode & 0o077) === 0) return { ok: true, name, text: file };
+  if (!otherUsersCanRead(mode)) return { ok: true, name, text: file };
   const fix = `chmod 600 ${shellArg(hideHome(file, home))}`;
   return { ok: false, name, text: `other users can read it. Run: ${fix}` };
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -275,6 +275,16 @@ describe("token", () => {
   });
 });
 
+/** A key file with the given mode, in a new folder. */
+function keyFile(mode: number): string {
+  const file = join(mkdtempSync(join(tmpdir(), "garmin-")), "api-key");
+  writeFileSync(file, KEY);
+  chmodSync(file, mode);
+  return file;
+}
+
+const warnings = () => vi.mocked(log).mock.calls.filter(([level]) => level === "WARN");
+
 describe("API key", () => {
   it("reads the key file when the env var is not set, trimmed", async () => {
     vi.stubEnv("GARMIN_PERSONAL_API_KEY", " ");
@@ -328,6 +338,52 @@ describe("API key", () => {
     const read = client(file).getJson("/x");
     await expect(read).rejects.toThrow("API key file cannot be read (ERR_INVALID_ARG_VALUE)");
     await expect(read).rejects.not.toThrow(/null bytes/);
+  });
+
+  describe.skipIf(process.platform === "win32")("key file permissions", () => {
+    beforeEach(() => {
+      vi.mocked(log).mockClear();
+      vi.stubEnv("GARMIN_PERSONAL_API_KEY", "");
+    });
+
+    it("warns once, with the fix and without the key, when others can read the file", async () => {
+      const file = keyFile(0o644);
+      mockFetch(
+        tokenJson({ access_token: "tok" }),
+        ok({}),
+        ok({}),
+        tokenJson({ access_token: "tok" }),
+        ok({}),
+      );
+      const c = client(file);
+      await c.getJson("/x");
+      await c.getJson("/x");
+      await client(file).getJson("/x");
+      expect(warnings()).toHaveLength(1);
+      const message = String(warnings()[0][1]);
+      expect(message).toContain(file);
+      expect(message).toContain(`chmod 600 ${file}`);
+      expect(message).not.toContain(KEY);
+    });
+
+    it("does not warn for a file that only the owner can read", async () => {
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      await client(keyFile(0o600)).getJson("/x");
+      expect(warnings()).toHaveLength(0);
+    });
+
+    it("does not warn when the key comes from the env var", async () => {
+      vi.stubEnv("GARMIN_PERSONAL_API_KEY", "env-key");
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      await client(keyFile(0o644)).getJson("/x");
+      expect(warnings()).toHaveLength(0);
+    });
+
+    it("still reads the key when the file is open to others", async () => {
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      await client(keyFile(0o666)).getJson("/x");
+      expect(calls[0].headers.authorization).toBe(`ApiKey ${KEY}`);
+    });
   });
 
   it("says 'unknown error' for a key file read error without a code", async () => {
