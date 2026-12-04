@@ -62,9 +62,9 @@ The data folder has:
 The server writes its log to `~/.cache/garmin-personal-mcp/garmin-personal-mcp.log`. When the log
 is larger than 1 MB, the server moves it to `garmin-personal-mcp.log.1` and starts a new log.
 
-When the server reads the key from the key file and other users can read that file (macOS and
-Linux), it writes one warning to this log, with the file and the command `chmod 600`. It does not stop,
-and the warning never has the key. `doctor` checks the same.
+When the server reads the key from the key file and other users have access to that file (read,
+write or execute, on macOS and Linux), it writes one warning to this log, with the file and the
+command `chmod 600`. It does not stop, and the warning never has the key. `doctor` checks the same.
 
 The automatic update writes one line for each page to `~/.cache/garmin-personal-mcp/refresh.log`.
 Its job is outside the data folder: `~/Library/LaunchAgents/com.indaco.garmin-personal-mcp.refresh.plist`

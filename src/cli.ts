@@ -10,7 +10,7 @@ import { GarminApiClient, KEY_PAGE_URL, KeyRefusedError } from "./api-client";
 import { type Config, loadConfig } from "./config";
 import { isCache } from "./dashboard";
 import { type DashboardWriter, isDay, pageInfo } from "./dashboard-page";
-import { otherUsersCanRead, shellArg } from "./key-file";
+import { otherUsersHaveAccess, shellArg } from "./key-file";
 import { LOG_DIR } from "./log";
 import {
   type AutoRefresh,
@@ -460,7 +460,7 @@ function keyFileCheck(
   if (platform === "win32") {
     return { ok: true, name, text: `${file} (who can read it is not checked on Windows)` };
   }
-  if (!otherUsersCanRead(mode)) return { ok: true, name, text: file };
+  if (!otherUsersHaveAccess(mode)) return { ok: true, name, text: file };
   const fix = `chmod 600 ${shellArg(hideHome(file, home))}`;
   return { ok: false, name, text: `other users can read it. Run: ${fix}` };
 }

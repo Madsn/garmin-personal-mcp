@@ -1,5 +1,5 @@
 /** Group or other users have a permission on the file. Windows has no modes: the caller skips it there. */
-export function otherUsersCanRead(mode: number): boolean {
+export function otherUsersHaveAccess(mode: number): boolean {
   return (mode & 0o077) !== 0;
 }
 

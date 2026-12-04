@@ -361,10 +361,20 @@ describe("API key", () => {
       await client(file).getJson("/x");
       expect(warnings()).toHaveLength(1);
       const message = String(warnings()[0][1]);
+      expect(message).toMatch(/^Other users have access to the API key file: /);
       expect(message).toContain(file);
       expect(message).toContain(`chmod 600 ${file}`);
       expect(message).not.toContain(KEY);
     });
+
+    it.each([0o620, 0o602])(
+      "warns for mode %o, where others can write but not read",
+      async (mode) => {
+        mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+        await client(keyFile(mode)).getJson("/x");
+        expect(warnings()).toHaveLength(1);
+      },
+    );
 
     it("does not warn for a file that only the owner can read", async () => {
       mockFetch(tokenJson({ access_token: "tok" }), ok({}));
@@ -384,6 +394,21 @@ describe("API key", () => {
       await client(keyFile(0o666)).getJson("/x");
       expect(calls[0].headers.authorization).toBe(`ApiKey ${KEY}`);
     });
+  });
+
+  // Not skipped on Windows: it fakes the platform, so the Windows skip is tested on every runner.
+  it("does not warn on Windows, where the file mode says nothing about other users", async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      vi.stubEnv("GARMIN_PERSONAL_API_KEY", "");
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      await client(keyFile(0o644)).getJson("/x");
+      expect(warnings()).toHaveLength(0);
+      expect(calls[0].headers.authorization).toBe(`ApiKey ${KEY}`);
+    } finally {
+      if (platform) Object.defineProperty(process, "platform", platform);
+    }
   });
 
   it("says 'unknown error' for a key file read error without a code", async () => {
