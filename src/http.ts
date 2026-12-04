@@ -133,11 +133,6 @@ export async function serveHttp(
       const probe = new Request(url, { method: "HEAD", headers });
       const rejected =
         hostHeaderValidationResponse(probe, hosts) ?? originValidationResponse(probe, origins);
-      // a client that hangs up cancels the tool call of its request
-      const abort = new AbortController();
-      res.on("close", () => {
-        if (!res.writableFinished) abort.abort();
-      });
       let response: Response;
       if (rejected) {
         response = rejected;
@@ -154,7 +149,7 @@ export async function serveHttp(
         if (hasBody && data === undefined) {
           response = new Response("Payload too large", { status: 413 });
         } else {
-          const init: RequestInit = { method: req.method, headers, signal: abort.signal };
+          const init: RequestInit = { method: req.method, headers };
           if (data) init.body = new Uint8Array(data);
           response = await handler.fetch(new Request(url, init));
         }
@@ -162,6 +157,7 @@ export async function serveHttp(
       res.writeHead(response.status, Object.fromEntries(response.headers));
       if (!response.body) return void res.end();
       const reader = response.body.getReader();
+      // a client that hangs up cancels the stream, and with it the tool call of its request
       res.on("close", () => void reader.cancel());
       for (;;) {
         const { done, value } = await reader.read();
@@ -176,13 +172,16 @@ export async function serveHttp(
     }
   });
   server.on("close", () => void handler.close());
-  const stop = async () => {
-    // first: a listen stream stays open until the handler closes it, and server.close waits for it
-    await handler.close();
-    const closed = new Promise<void>((done) => server.close(() => done()));
-    server.closeAllConnections();
-    await closed;
-  };
+  let stopping: Promise<void> | undefined;
+  // once: a second signal, or a second call, waits for the first stop
+  const stop = () =>
+    (stopping ??= (async () => {
+      // first: a listen stream stays open until the handler closes it, and server.close waits for it
+      await handler.close();
+      const closed = new Promise<void>((done) => server.close(() => done()));
+      server.closeAllConnections();
+      await closed;
+    })());
 
   await new Promise<void>((done, fail) => {
     server.once("error", (e: NodeJS.ErrnoException) => {
