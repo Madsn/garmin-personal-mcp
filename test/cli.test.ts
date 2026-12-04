@@ -32,6 +32,13 @@ import {
 import { type Config, loadConfig } from "../src/config";
 import type { LastRun, Status } from "../src/schedule";
 
+// log() writes under the real home folder, not the test home: keep the key file warnings and
+// token lines of these tests out of the user's server log.
+vi.mock("../src/log", async (original) => ({
+  ...(await original<typeof import("../src/log")>()),
+  log: vi.fn(),
+}));
+
 const on: Status = {
   scheduled: true,
   cron: "0 7 * * 1",
