@@ -315,12 +315,16 @@ compares.
 All the settings are environment variables, and all of them are optional.
 A path can start with `~` (your home folder).
 
-| Variable                  | Default                                  | Meaning                                                                                            |
-| ------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `GARMIN_PERSONAL_API_KEY` | not set                                  | the personal API key. It has priority over the key file. The automatic refresh needs the key file. |
-| `GARMIN_API_KEY_FILE`     | `~/.config/garmin-mcp/api-key`           | the file with the API key                                                                          |
-| `GARMIN_DATA_DIR`         | `~/workspace/garmin-data`                | the data folder                                                                                    |
-| `GARMIN_BASE_URL`         | `https://personal.connectapi.garmin.com` | the Personal API host                                                                              |
+| Variable                        | Default                                  | Meaning                                                                                             |
+| ------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GARMIN_PERSONAL_API_KEY`       | not set                                  | the personal API key. It has priority over the key file. The automatic refresh needs the key file.  |
+| `GARMIN_API_KEY_FILE`           | `~/.config/garmin-mcp/api-key`           | the file with the API key                                                                           |
+| `GARMIN_DATA_DIR`               | `~/workspace/garmin-data`                | the data folder                                                                                     |
+| `GARMIN_BASE_URL`               | `https://personal.connectapi.garmin.com` | the Personal API host                                                                               |
+| `GARMIN_MCP_HTTP_TOKEN`         | not set                                  | the bearer token of `serve --http`. It has priority over the token file.                            |
+| `GARMIN_MCP_HTTP_TOKEN_FILE`    | not set                                  | a file with the bearer token, mode 0600, for `serve --http`                                         |
+| `GARMIN_MCP_HTTP_PORT`          | `8765`                                   | the port of `serve --http`, on 127.0.0.1                                                            |
+| `GARMIN_MCP_HTTP_ALLOWED_HOSTS` | not set                                  | host names that `serve --http` accepts in `Host` and `Origin`, besides local ones (a reverse proxy) |
 
 To set a variable in Claude Desktop, add an `env` object next to `args`:
 
@@ -345,6 +349,7 @@ the MCP server.
 | `setup [--force]`                        | tests the API key and saves it in a file that only you can read                                 |
 | `refresh [page.html]`                    | updates a dashboard page one time                                                               |
 | `schedule [daily\|weekdays\|weekly ...]` | shows, sets or stops the automatic update of a page                                             |
+| `serve --http`                           | opt-in: serves MCP over HTTP on 127.0.0.1 with a bearer token, in place of stdio                |
 | `--version`, `-v`                        | shows the version                                                                               |
 | `--help`, `-h`                           | lists the commands. After a command, it shows the help of that command.                         |
 

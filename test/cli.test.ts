@@ -2542,6 +2542,19 @@ describe("the entry point", () => {
     );
   });
 
+  it("starts the HTTP transport for serve, with the arguments and a factory that makes the server", async () => {
+    const serveCommand = vi.fn(async (_args: string[], factory: () => unknown) => {
+      factory();
+      return 1;
+    });
+    vi.doMock("../src/http", () => ({ serveCommand }));
+    const s = await start(["serve", "--http"]);
+    expect(serveCommand).toHaveBeenCalledWith(["--http"], expect.any(Function));
+    expect(s.serveStdio).not.toHaveBeenCalled();
+    expect(s.run).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
+
   // no mock of the command line: an MCP client that passes a wrong argument gets nothing on stdout
   it.each([
     [["foo"], "Unknown command"],

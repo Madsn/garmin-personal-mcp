@@ -2,12 +2,16 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { cli, styled } from "./cli";
 import { loadConfig } from "./config";
+import { serveCommand } from "./http";
 import { AutoRefresh } from "./schedule";
 import { createParts, createServer } from "./server";
 
 const [command, ...args] = process.argv.slice(2);
 
-if (command !== undefined) {
+if (command === "serve") {
+  // the opt-in streamable HTTP transport; the address goes to stderr and the log
+  process.exitCode = await serveCommand(args, () => createServer(loadConfig()));
+} else if (command !== undefined) {
   const config = loadConfig();
   const r = await cli(command, args, new AutoRefresh(config), () => createParts(config).writer);
   if (r.stdout) {

@@ -59,6 +59,7 @@ Commands:
                                       update a page automatically
   schedule "<cron>" [page.html]       the same, with a cron expression
   schedule off [page.html]            stop the automatic update
+  serve --http                        serve MCP over HTTP on 127.0.0.1, with a bearer token
   -v, --version                       show the version
   -h, --help                          show this help
 

@@ -10,6 +10,7 @@ stops. It does not start the MCP server.
 - [setup](#setup)
 - [refresh](#refresh)
 - [schedule](#schedule)
+- [serve --http](#serve---http)
 - [--version and --help](#--version-and---help)
 - [Exit codes](#exit-codes)
 
@@ -52,6 +53,7 @@ Commands:
                                       update a page automatically
   schedule "<cron>" [page.html]       the same, with a cron expression
   schedule off [page.html]            stop the automatic update
+  serve --http                        serve MCP over HTTP on 127.0.0.1, with a bearer token
   -v, --version                       show the version
   -h, --help                          show this help
 
@@ -231,6 +233,34 @@ The output gives the schedule, the next updates, the pages, the last run and the
 failed, it also gives the last success. The times are in local time. [Update the
 dashboard on a schedule](dashboard.md#update-the-dashboard-on-a-schedule) tells how the job works on
 each system.
+
+## serve --http
+
+An opt-in transport for an assistant that cannot start a local process. The default stays stdio:
+a start without arguments is unchanged. `serve --http` serves MCP (streamable HTTP) at
+`http://127.0.0.1:8765/mcp` until you stop it. It is read-only and uses the Personal API, as the
+stdio server does. The API key comes from the same sources as always.
+
+The server refuses to start without a bearer token. Set `GARMIN_MCP_HTTP_TOKEN`, or
+`GARMIN_MCP_HTTP_TOKEN_FILE` with a file that only you can read (`chmod 600`). A file that other
+users can read is refused (this check does not run on Windows). The token has at least 16
+characters, without spaces. Make one with `openssl rand -hex 32`.
+
+```bash
+GARMIN_MCP_HTTP_TOKEN_FILE=~/.config/garmin-mcp/http-token \
+  npx -y @indaco/garmin-personal-mcp@latest serve --http
+curl -H "Authorization: Bearer $(cat ~/.config/garmin-mcp/http-token)" http://127.0.0.1:8765/mcp
+```
+
+- Each request needs the header `Authorization: Bearer <token>`. Without it, or with another token, the answer
+  is 401. A static token is the only way to sign in.
+- `GARMIN_MCP_HTTP_PORT` sets the port (`0` for a free one). The server listens on 127.0.0.1 only.
+- The server checks the `Host` and `Origin` headers against local names, against DNS rebinding.
+  Behind a reverse proxy, put the public host name in `GARMIN_MCP_HTTP_ALLOWED_HOSTS` (a comma list).
+- The server has no TLS. To reach it from another machine, use a reverse proxy with HTTPS: the token
+  goes in clear text on plain HTTP.
+- The token and the API key are never in the log or in an answer. The address goes to stderr and the
+  log, and stdout is not used.
 
 ## --version and --help
 
