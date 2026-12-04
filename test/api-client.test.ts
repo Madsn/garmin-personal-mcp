@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,7 +63,17 @@ beforeEach(() => {
   vi.mocked(log).mockClear();
 });
 
+/** The folders that `tempDir` made: removed after each test, so no key file stays in tmpdir. */
+const tempDirs: string[] = [];
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
 afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.useRealTimers();
@@ -277,7 +287,7 @@ describe("token", () => {
 
 /** A key file with the given mode, in a new folder. */
 function keyFile(mode: number): string {
-  const file = join(mkdtempSync(join(tmpdir(), "garmin-")), "api-key");
+  const file = join(tempDir("garmin-"), "api-key");
   writeFileSync(file, KEY);
   chmodSync(file, mode);
   return file;
@@ -407,7 +417,7 @@ describe("API key", () => {
     });
 
     it("quotes a key file path with a space in the chmod command", async () => {
-      const file = join(mkdtempSync(join(tmpdir(), "garmin- ")), "api-key");
+      const file = join(tempDir("garmin- "), "api-key");
       writeFileSync(file, KEY);
       chmodSync(file, 0o644);
       mockFetch(tokenJson({ access_token: "tok" }), ok({}));
