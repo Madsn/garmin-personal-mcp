@@ -1616,7 +1616,7 @@ describe("doctor", () => {
     });
   });
 
-  skipIfNoMode.each([0o644, 0o640, 0o604, 0o666])(
+  skipIfNoMode.each([0o644, 0o640, 0o604, 0o620, 0o666])(
     "fails on a key file with mode %o, with the command that fixes it",
     async (mode) => {
       vi.stubEnv("GARMIN_PERSONAL_API_KEY", "");
@@ -1625,7 +1625,7 @@ describe("doctor", () => {
       const r = await doctor(config, off(), process.platform, home);
       expect(r.code).toBe(1);
       expect(r.stdout).toContain(
-        `failed  Key file: other users can read it. Run: chmod 600 ${join("~", "api-key")}`,
+        `failed  Key file: other users have access to it. Run: chmod 600 ${join("~", "api-key")}`,
       );
     },
   );

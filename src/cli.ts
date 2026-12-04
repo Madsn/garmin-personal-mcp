@@ -462,7 +462,7 @@ function keyFileCheck(
   }
   if (!otherUsersHaveAccess(mode)) return { ok: true, name, text: file };
   const fix = `chmod 600 ${shellArg(hideHome(file, home))}`;
-  return { ok: false, name, text: `other users can read it. Run: ${fix}` };
+  return { ok: false, name, text: `other users have access to it. Run: ${fix}` };
 }
 
 /**
