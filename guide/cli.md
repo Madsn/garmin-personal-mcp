@@ -2,7 +2,8 @@
 
 The server is also a command for a terminal. Without arguments, it starts the MCP server on stdin
 and stdout, as your MCP client starts it. With a command, it does one task, prints the result and
-stops. It does not start the MCP server.
+stops. It does not start the MCP server. The one exception is `serve --http`, which starts the
+opt-in HTTP transport and stays up until you stop it.
 
 - [Run a command](#run-a-command)
 - [info](#info)
