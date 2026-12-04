@@ -128,6 +128,21 @@ Arguments:
 
 Flags:
   -h, --help  show this help`,
+  serve: `Usage: garmin-personal-mcp serve --http
+
+Serve MCP over streamable HTTP at http://127.0.0.1:8765/mcp until you stop it, in place of stdio.
+Every request needs the bearer token. The write and schedule tools are left out unless you opt in.
+
+Flags:
+  --http      serve over HTTP (required)
+  -h, --help  show this help
+
+Environment:
+  GARMIN_MCP_HTTP_TOKEN, GARMIN_MCP_HTTP_TOKEN_FILE   the bearer token (a file needs mode 0600)
+  GARMIN_MCP_HTTP_PORT                                the port (default 8765)
+  GARMIN_MCP_HTTP_ALLOWED_HOSTS                       host names of a reverse proxy (a comma list)
+  GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1                 also offer writeDashboard, editDashboard,
+                                                      scheduleDashboardRefresh`,
 };
 
 /** The waits before `refresh --auto` tries a page again after a network error: 3.5 minutes in all. */

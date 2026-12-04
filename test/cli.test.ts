@@ -372,8 +372,15 @@ describe("cli", () => {
     expect(COMMAND_HELP.refresh).toContain("garmin-dashboard.html");
     for (const word of ["daily", "weekdays", "weekly <day>", '"<cron>"', "off", "07:00", "Monday"])
       expect(COMMAND_HELP.schedule).toContain(word);
-    // only the three commands have a help: the others are flags without arguments
-    expect(Object.keys(COMMAND_HELP)).toEqual(["info", "doctor", "setup", "refresh", "schedule"]);
+    // only the commands with arguments have a help: the others are flags. serve is run by index.ts
+    expect(Object.keys(COMMAND_HELP)).toEqual([
+      "info",
+      "doctor",
+      "setup",
+      "refresh",
+      "schedule",
+      "serve",
+    ]);
   });
 
   it("tells in the main help how to get the help of a command", () => {

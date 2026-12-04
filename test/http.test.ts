@@ -1,12 +1,15 @@
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadToken, serveCommand, serveHttp, tokenMatches } from "../src/http";
+import { loadToken, serveCommand, serveHttp, tokenMatches, type HttpServer } from "../src/http";
 import { log } from "../src/log";
+import { createHttpFactory } from "../src/server";
 
 vi.mock("../src/log", () => ({ log: vi.fn() }));
 
@@ -23,7 +26,7 @@ const initialize = {
   },
 };
 
-let server: Server | undefined;
+let server: HttpServer | undefined;
 let base = "";
 const addr = () => server?.address() as AddressInfo;
 const tokenFile = (mode: number, text = `${TOKEN}\n`) => {
@@ -33,8 +36,11 @@ const tokenFile = (mode: number, text = `${TOKEN}\n`) => {
   return file;
 };
 
-async function start(env: NodeJS.ProcessEnv = { GARMIN_MCP_HTTP_TOKEN: TOKEN }) {
-  server = await serveHttp(factory, { GARMIN_MCP_HTTP_PORT: "0", ...env });
+async function start(
+  env: NodeJS.ProcessEnv = { GARMIN_MCP_HTTP_TOKEN: TOKEN },
+  make: typeof factory = factory,
+) {
+  server = await serveHttp(make, { GARMIN_MCP_HTTP_PORT: "0", ...env });
   base = `http://127.0.0.1:${addr().port}/mcp`;
 }
 
@@ -100,9 +106,8 @@ describe("serveHttp", () => {
     expect((await fetch(base, { headers: auth })).status).toBe(405);
   });
 
-  it("answers 500 and logs when the request cannot be read", async () => {
+  it("answers 400 for a request target that is not a path", async () => {
     await start();
-    const { request } = await import("node:http");
     const status = await new Promise<number>((done) => {
       request(
         base.replace("/mcp", "//"),
@@ -113,8 +118,24 @@ describe("serveHttp", () => {
         },
       ).end();
     });
-    expect(status).toBe(500);
-    expect(vi.mocked(log)).toHaveBeenCalledWith("WARN", expect.stringContaining("HTTP transport"));
+    expect(status).toBe(400);
+  });
+
+  it("logs a request whose body breaks off, and keeps serving", async () => {
+    await start();
+    const socket = connect(addr().port, "127.0.0.1");
+    await new Promise<void>((done) => socket.once("connect", () => done()));
+    socket.write(
+      `POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${TOKEN}\r\nContent-Length: 100\r\n\r\n{`,
+    );
+    socket.destroy();
+    await vi.waitFor(() =>
+      expect(vi.mocked(log)).toHaveBeenCalledWith(
+        "WARN",
+        expect.stringContaining("HTTP transport"),
+      ),
+    );
+    expect((await post({ authorization: `Bearer ${TOKEN}` })).status).toBe(200);
   });
 
   it("answers 413 for a body over 4 MiB", async () => {
@@ -131,18 +152,8 @@ describe("serveHttp", () => {
     await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN, GARMIN_MCP_HTTP_ALLOWED_HOSTS: "mcp.example" });
     const auth = { authorization: `Bearer ${TOKEN}` };
     expect((await post({ ...auth, origin: "http://evil.example" })).status).toBe(403);
-    // fetch cannot set Host; the raw request can
-    const { request } = await import("node:http");
-    const status = (host: string) =>
-      new Promise<number>((done) => {
-        const req = request(base, { method: "POST", headers: { ...auth, host } }, (res) => {
-          res.resume();
-          done(res.statusCode ?? 0);
-        });
-        req.end(JSON.stringify(initialize));
-      });
-    expect(await status("evil.example")).toBe(403);
-    expect(await status("mcp.example")).not.toBe(403);
+    expect(await statusOf("evil.example")).toBe(403);
+    expect(await statusOf("mcp.example")).not.toBe(403);
   });
 
   it("listens on 127.0.0.1 only and never logs the token", async () => {
@@ -180,7 +191,9 @@ describe("serveHttp", () => {
       void a;
       return this;
     });
-    await expect(serveHttp(factory, { GARMIN_MCP_HTTP_TOKEN: TOKEN })).rejects.toThrow("in use");
+    await expect(serveHttp(factory, { GARMIN_MCP_HTTP_TOKEN: TOKEN })).rejects.toThrow(
+      "did not start (unknown error)",
+    );
     expect(listen.mock.calls[0]?.[0]).toBe(8765);
   });
 });
@@ -248,7 +261,7 @@ describe("serveCommand", () => {
     expect(text).toContain("No bearer token");
   });
 
-  it("hides an unexpected error and keeps stdout free", async () => {
+  it("says that the port is in use, with the error code, and keeps stdout free", async () => {
     const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const out = vi.spyOn(process.stdout, "write");
     await start();
@@ -257,7 +270,11 @@ describe("serveCommand", () => {
       GARMIN_MCP_HTTP_PORT: String(addr().port),
     };
     expect(await serveCommand(["--http"], factory, env)).toBe(1);
-    expect(String(err.mock.calls[0]?.[0])).toBe("The HTTP server did not start\n");
+    expect(String(err.mock.calls[0]?.[0])).toBe(
+      `The HTTP server did not start (EADDRINUSE) on 127.0.0.1:${addr().port}\n`,
+    );
+    expect(vi.mocked(log)).toHaveBeenCalledWith("WARN", expect.stringContaining("EADDRINUSE"));
+    expect(JSON.stringify(vi.mocked(log).mock.calls)).not.toContain(TOKEN);
     expect(out).not.toHaveBeenCalled();
   });
 
@@ -271,5 +288,203 @@ describe("serveCommand", () => {
     const handlers = once.mock.calls.map((c) => c[1] as () => void);
     expect(handlers).toHaveLength(2);
     for (const h of handlers) h();
+  });
+});
+
+describe("serveCommand help", () => {
+  it.each(["--help", "-h"])("prints the help and exits 0 for serve %s", async (flag) => {
+    const out = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    expect(await serveCommand([flag], factory, {})).toBe(0);
+    expect(String(out.mock.calls[0]?.[0])).toMatch(/^Usage: garmin-personal-mcp serve --http/);
+  });
+});
+
+const auth = { authorization: `Bearer ${TOKEN}` };
+const headers = {
+  ...auth,
+  "content-type": "application/json",
+  accept: "application/json, text/event-stream",
+};
+/** The status of an initialize request with this Host header (fetch cannot set it). */
+const statusOf = (host: string) =>
+  new Promise<number>((done) => {
+    const req = request(base, { method: "POST", headers: { ...headers, host } }, (res) => {
+      res.resume();
+      done(res.statusCode ?? 0);
+    });
+    req.end(JSON.stringify(initialize));
+  });
+const rpc = async (method: string, params: object = {}, id = 1) =>
+  (
+    await fetch(base, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    })
+  ).text();
+
+/** A fake Garmin: it counts the token requests, and answers every other request with {}. */
+function fakeGarmin() {
+  const real = fetch;
+  const garmin: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("http://127.0.0.1")) return real(url, init);
+      garmin.push(String(url));
+      const body = String(url).includes("personal-api-key/token")
+        ? '{"access_token":"a","expires_in":3600}'
+        : "{}";
+      return new Response(body, { headers: { "content-type": "application/json" } });
+    }),
+  );
+  vi.stubEnv("GARMIN_PERSONAL_API_KEY", "dummy-key");
+  return garmin;
+}
+const config = () => ({
+  baseUrl: "https://api.test",
+  apiKeyFile: "/none",
+  dataDir: mkdtempSync(join(tmpdir(), "http-data-")),
+});
+const toolNames = async () => {
+  const text = await rpc("tools/list");
+  const data = /data: (.*)/.exec(text)?.[1] ?? text;
+  return (JSON.parse(data).result.tools as { name: string }[]).map((t) => t.name);
+};
+
+describe("shared parts", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("asks Garmin for one token in three tool calls", async () => {
+    const garmin = fakeGarmin();
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, createHttpFactory(config(), {}));
+    for (let i = 0; i < 3; i++) {
+      expect(await rpc("tools/call", { name: "getHeartRateZones", arguments: {} })).toContain(
+        "result",
+      );
+    }
+    expect(garmin.filter((u) => u.includes("personal-api-key/token"))).toHaveLength(1);
+    expect(garmin.filter((u) => u.includes("heartRateZones"))).toHaveLength(3);
+  });
+});
+
+describe("write tools", () => {
+  const WRITE = ["writeDashboard", "editDashboard", "scheduleDashboardRefresh"];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("leaves them out of tools/list by default and keeps the read tools", async () => {
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, createHttpFactory(config(), {}));
+    const names = await toolNames();
+    for (const name of WRITE) expect(names).not.toContain(name);
+    expect(names).toEqual(
+      expect.arrayContaining(["getHeartRateZones", "showDashboard", "getYearReview"]),
+    );
+    // another value than 1 is not an opt-in
+    await server?.stop();
+    await start(
+      { GARMIN_MCP_HTTP_TOKEN: TOKEN },
+      createHttpFactory(config(), { GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS: "true" }),
+    );
+    expect(await toolNames()).not.toContain("writeDashboard");
+  });
+
+  it("offers them with GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1", async () => {
+    await start(
+      { GARMIN_MCP_HTTP_TOKEN: TOKEN },
+      createHttpFactory(config(), { GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS: "1" }),
+    );
+    expect(await toolNames()).toEqual(expect.arrayContaining(WRITE));
+  });
+});
+
+describe("close", () => {
+  it("ends while a client holds a subscriptions/listen stream open", async () => {
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, () => {
+      const m = new McpServer({ name: "garmin-personal", version: "0.0.0" });
+      m.registerTool("t", { description: "d" }, async () => ({ content: [] }));
+      return m;
+    });
+    const listen = {
+      jsonrpc: "2.0",
+      id: 7,
+      method: "subscriptions/listen",
+      params: {
+        notifications: { toolsListChanged: true },
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    };
+    const open = request(base, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "subscriptions/listen",
+      },
+    });
+    open.on("error", () => undefined);
+    await new Promise<void>((done) => {
+      open.on("response", (res) => {
+        res.on("error", () => undefined);
+        res.once("data", () => done());
+      });
+      open.end(JSON.stringify(listen));
+    });
+    // a bounded real wait: before the fix, the close stays pending as long as the stream is open
+    const result = await Promise.race([
+      server!.stop().then(() => "closed"),
+      new Promise((done) => setTimeout(() => done("pending"), 3000)),
+    ]);
+    expect(result).toBe("closed");
+  });
+});
+
+describe("request details", () => {
+  it("lowercases and trims the hosts of the allowed list", async () => {
+    await start({
+      GARMIN_MCP_HTTP_TOKEN: TOKEN,
+      GARMIN_MCP_HTTP_ALLOWED_HOSTS: " MCP.Example , Other.Example",
+    });
+    expect(await statusOf("mcp.example")).toBe(200);
+    expect(await statusOf("other.example")).toBe(200);
+    expect(await statusOf("evil.example")).toBe(403);
+  });
+
+  it("aborts the signal of a tool call when the client hangs up", async () => {
+    let signal: AbortSignal | undefined;
+    let started!: () => void;
+    const running = new Promise<void>((done) => (started = done));
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, () => {
+      const m = new McpServer({ name: "garmin-personal", version: "0.0.0" });
+      m.registerTool("slow", { description: "d", inputSchema: z.object({}) }, async (_a, ctx) => {
+        signal = ctx.mcpReq.signal;
+        started();
+        await new Promise((done) => signal?.addEventListener("abort", done, { once: true }));
+        return { content: [] };
+      });
+      return m;
+    });
+    const controller = new AbortController();
+    fetch(base, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "slow", arguments: {} },
+      }),
+      signal: controller.signal,
+    }).catch(() => undefined);
+    await running;
+    expect(signal?.aborted).toBe(false);
+    controller.abort();
+    await vi.waitFor(() => expect(signal?.aborted).toBe(true));
   });
 });

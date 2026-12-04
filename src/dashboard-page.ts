@@ -1523,8 +1523,21 @@ export async function readExisting(target: string): Promise<string | undefined> 
 
 // ------------------------------------------------------------------ MCP registration
 
+/**
+ * Registers showDashboard, and writeDashboard and editDashboard unless `writeTools` is false: they
+ * write a page file at any path, so the HTTP transport leaves them out by default.
+ */
+export function registerDashboardWriter(
+  server: McpServer,
+  writer: DashboardWriter,
+  writeTools = true,
+): void {
+  if (writeTools) registerWriteTools(server, writer);
+  registerView(server, writer);
+}
+
 /** Registers writeDashboard and editDashboard. */
-export function registerDashboardWriter(server: McpServer, writer: DashboardWriter): void {
+function registerWriteTools(server: McpServer, writer: DashboardWriter): void {
   server.registerTool(
     "writeDashboard",
     {
@@ -1778,7 +1791,10 @@ export function registerDashboardWriter(server: McpServer, writer: DashboardWrit
       return { content: [{ type: "text" as const, text: JSON.stringify(await writer.edit(a)) }] };
     },
   );
+}
 
+/** Registers showDashboard and the resource of its page. */
+function registerView(server: McpServer, writer: DashboardWriter): void {
   server.registerTool(
     "showDashboard",
     {

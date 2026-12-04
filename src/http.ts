@@ -10,6 +10,7 @@ import {
   localhostAllowedOrigins,
   type McpServerFactory,
 } from "@modelcontextprotocol/server";
+import { COMMAND_HELP } from "./cli";
 import { expandHome } from "./config";
 import { log } from "./log";
 
@@ -20,6 +21,9 @@ const MAX_BODY = 4 * 1024 * 1024;
 const MIN_TOKEN_LENGTH = 16;
 
 export class HttpSetupError extends Error {}
+
+/** The HTTP server, and `stop`, which ends open streams so that closing does not wait for a client. */
+export type HttpServer = Server & { stop(): Promise<void> };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest();
 
@@ -98,12 +102,12 @@ async function body(req: IncomingMessage): Promise<Buffer | undefined> {
 export async function serveHttp(
   factory: McpServerFactory,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<Server> {
+): Promise<HttpServer> {
   const token = await loadToken(env);
   const port = parsePort(env.GARMIN_MCP_HTTP_PORT);
   const extra = (env.GARMIN_MCP_HTTP_ALLOWED_HOSTS ?? "")
     .split(",")
-    .map((h) => h.trim())
+    .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
   const hosts = [...localhostAllowedHostnames(), ...extra];
   const origins = [...localhostAllowedOrigins(), ...extra];
@@ -114,7 +118,14 @@ export async function serveHttp(
 
   const server = createHttpServer(async (req, res) => {
     try {
-      const url = new URL(req.url ?? "/", `http://${HTTP_HOST}`);
+      let url: URL;
+      try {
+        url = new URL(req.url ?? "/", `http://${HTTP_HOST}`);
+      } catch {
+        // a target such as "//" is not a path
+        res.writeHead(400).end();
+        return;
+      }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {
         if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
@@ -122,6 +133,11 @@ export async function serveHttp(
       const probe = new Request(url, { method: "HEAD", headers });
       const rejected =
         hostHeaderValidationResponse(probe, hosts) ?? originValidationResponse(probe, origins);
+      // a client that hangs up cancels the tool call of its request
+      const abort = new AbortController();
+      res.on("close", () => {
+        if (!res.writableFinished) abort.abort();
+      });
       let response: Response;
       if (rejected) {
         response = rejected;
@@ -138,7 +154,7 @@ export async function serveHttp(
         if (hasBody && data === undefined) {
           response = new Response("Payload too large", { status: 413 });
         } else {
-          const init: RequestInit = { method: req.method, headers };
+          const init: RequestInit = { method: req.method, headers, signal: abort.signal };
           if (data) init.body = new Uint8Array(data);
           response = await handler.fetch(new Request(url, init));
         }
@@ -160,16 +176,27 @@ export async function serveHttp(
     }
   });
   server.on("close", () => void handler.close());
+  const stop = async () => {
+    // first: a listen stream stays open until the handler closes it, and server.close waits for it
+    await handler.close();
+    const closed = new Promise<void>((done) => server.close(() => done()));
+    server.closeAllConnections();
+    await closed;
+  };
 
   await new Promise<void>((done, fail) => {
-    server.once("error", fail);
+    server.once("error", (e: NodeJS.ErrnoException) => {
+      const code = e.code ?? "unknown error";
+      log("WARN", `HTTP transport did not start (${code}) on ${HTTP_HOST}:${port}`);
+      fail(new HttpSetupError(`The HTTP server did not start (${code}) on ${HTTP_HOST}:${port}`));
+    });
     server.listen(port, HTTP_HOST, done);
   });
   log(
     "INFO",
     `HTTP transport listening on ${HTTP_HOST}:${(server.address() as AddressInfo).port}/mcp`,
   );
-  return server;
+  return Object.assign(server, { stop });
 }
 
 /** `serve --http`: starts the transport and returns the exit code; it stays up until a signal. */
@@ -179,11 +206,17 @@ export async function serveCommand(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
   try {
+    if (args.includes("--help") || args.includes("-h")) {
+      // not MCP: the help may go to stdout, as for the other commands
+      process.stdout.write(`${COMMAND_HELP.serve}\n`);
+      return 0;
+    }
     if (args.length !== 1 || args[0] !== "--http") {
       throw new HttpSetupError("Usage: garmin-personal-mcp serve --http");
     }
     const server = await serveHttp(factory, env);
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => server.close());
+    for (const signal of ["SIGINT", "SIGTERM"] as const)
+      process.once(signal, () => void server.stop());
     process.stderr.write(
       `Listening on ${HTTP_HOST}:${(server.address() as AddressInfo).port}/mcp\n`,
     );
