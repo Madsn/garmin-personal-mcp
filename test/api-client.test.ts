@@ -376,10 +376,68 @@ describe("API key", () => {
       },
     );
 
-    it("does not warn for a file that only the owner can read", async () => {
+    it.each([0o600, 0o400])(
+      "does not warn for mode %o, where only the owner has access",
+      async (mode) => {
+        mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+        await client(keyFile(mode)).getJson("/x");
+        expect(warnings()).toHaveLength(0);
+      },
+    );
+
+    it("warns once for each open key file, not once in all", async () => {
+      const first = keyFile(0o644);
+      const second = keyFile(0o644);
+      mockFetch(
+        tokenJson({ access_token: "tok" }),
+        ok({}),
+        tokenJson({ access_token: "tok" }),
+        ok({}),
+      );
+      await client(first).getJson("/x");
+      await client(second).getJson("/x");
+      expect(warnings().map(([, message]) => String(message).includes(first))).toEqual([
+        true,
+        false,
+      ]);
+      expect(warnings().map(([, message]) => String(message).includes(second))).toEqual([
+        false,
+        true,
+      ]);
+    });
+
+    it("quotes a key file path with a space in the chmod command", async () => {
+      const file = join(mkdtempSync(join(tmpdir(), "garmin- ")), "api-key");
+      writeFileSync(file, KEY);
+      chmodSync(file, 0o644);
       mockFetch(tokenJson({ access_token: "tok" }), ok({}));
-      await client(keyFile(0o600)).getJson("/x");
+      await client(file).getJson("/x");
+      expect(String(warnings()[0][1])).toContain(`chmod 600 '${file}'`);
+    });
+
+    it("does not warn when the key is given", async () => {
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      const c = new GarminApiClient(
+        { baseUrl: BASE, apiKeyFile: keyFile(0o644), dataDir: "/nonexistent" },
+        "given-key",
+      );
+      await c.getJson("/x");
       expect(warnings()).toHaveLength(0);
+    });
+
+    it("does not warn for an open file that has no valid key", async () => {
+      const file = keyFile(0o644);
+      writeFileSync(file, "two words");
+      await expect(client(file).getJson("/x")).rejects.toThrow(/more than the key/);
+      expect(warnings()).toHaveLength(0);
+    });
+
+    it("uses the key and does not warn when the file is gone after the read", async () => {
+      vi.mocked(readFile).mockResolvedValueOnce(KEY);
+      mockFetch(tokenJson({ access_token: "tok" }), ok({}));
+      await client("/nonexistent/api-key").getJson("/x");
+      expect(warnings()).toHaveLength(0);
+      expect(calls[0].headers.authorization).toBe(`ApiKey ${KEY}`);
     });
 
     it("does not warn when the key comes from the env var", async () => {
