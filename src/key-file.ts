@@ -1,4 +1,4 @@
-/** Group or other users have a permission on the file. Windows has no modes: the caller skips it there. */
+/** The mode gives group or other users a permission. An ACL is not seen. Windows has no modes: the caller skips it there. */
 export function otherUsersHaveAccess(mode: number): boolean {
   return (mode & 0o077) !== 0;
 }
