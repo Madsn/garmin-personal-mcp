@@ -47,14 +47,16 @@
   reach it from another machine, put a reverse proxy with HTTPS in front, or a private network such
   as Tailscale, and add the public host name to `GARMIN_MCP_HTTP_ALLOWED_HOSTS`. Every request needs
   the bearer token, and the server does not start without one. The token gives full access to the
-  tools that the server offers, so keep it secret, make it with `openssl rand -hex 32`, and prefer
-  `GARMIN_MCP_HTTP_TOKEN_FILE` with mode 600 (the server refuses a file that others can read; this
-  check does not run on Windows). Do not put the token in a URL. The server checks `Host` and
-  `Origin` against DNS rebinding, and it never logs the token. By default, the HTTP server leaves
-  out `writeDashboard`, `editDashboard` and `scheduleDashboardRefresh`, because they write a file at
-  any path and add a cron or Task Scheduler job. With `GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1` they
-  are on, and the token then lets its holder write files and add jobs as you. Turn it on only when
-  nobody else has the token.
+  tools that the server offers, `garminGet` (any read of the Personal API) included, so keep it
+  secret, make it with `openssl rand -hex 32`, and prefer `GARMIN_MCP_HTTP_TOKEN_FILE` with mode 600
+  (the server refuses a file that others can read; this check does not run on Windows). Do not put
+  the token in a URL. The server checks `Host` and `Origin` against DNS rebinding, and it never logs
+  the token. By default, the HTTP server leaves out `writeDashboard`, `editDashboard` and
+  `scheduleDashboardRefresh`, because they write a page and add a cron or Task Scheduler job, and
+  the prompts that call them. With `GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1` they are on, and the token
+  then lets its holder write pages and add jobs as you. Turn it on only when nobody else has the
+  token. Over HTTP, every page path of a tool must be in the data dir, so the token holder cannot
+  read or write a page elsewhere.
 - **Revoke the key**: you can revoke the key at any time on the Garmin Connect page where you
   created it.
 

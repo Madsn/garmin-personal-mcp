@@ -10,7 +10,7 @@ const [command, ...args] = process.argv.slice(2);
 
 if (command === "serve") {
   // the opt-in streamable HTTP transport; the address goes to stderr and the log
-  process.exitCode = await serveCommand(args, createHttpFactory(loadConfig()));
+  process.exitCode = await serveCommand(args, () => createHttpFactory(loadConfig()));
 } else if (command !== undefined) {
   const config = loadConfig();
   const r = await cli(command, args, new AutoRefresh(config), () => createParts(config).writer);

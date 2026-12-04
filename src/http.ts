@@ -1,7 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
-import { createServer as createHttpServer, type IncomingMessage, type Server } from "node:http";
+import {
+  createServer as createHttpServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import {
   createMcpHandler,
   hostHeaderValidationResponse,
@@ -83,6 +88,17 @@ function parsePort(value: string | undefined): number {
   return port;
 }
 
+/** Resolves when `res` takes more data, or when the client has gone. */
+function drained(res: ServerResponse): Promise<void> {
+  return new Promise((done) => {
+    const go = () => {
+      res.off("drain", go).off("close", go);
+      done();
+    };
+    res.on("drain", go).on("close", go);
+  });
+}
+
 async function body(req: IncomingMessage): Promise<Buffer | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -162,7 +178,8 @@ export async function serveHttp(
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        res.write(value);
+        // a slow client: wait, so that the stream does not pile up in memory
+        if (!res.write(value)) await drained(res);
       }
       res.end();
     } catch (e) {
@@ -198,10 +215,13 @@ export async function serveHttp(
   return Object.assign(server, { stop });
 }
 
-/** `serve --http`: starts the transport and returns the exit code; it stays up until a signal. */
+/**
+ * `serve --http`: starts the transport and returns the exit code; it stays up until a signal.
+ * `makeFactory` runs only after the arguments are checked, so the help and a wrong argument load no config.
+ */
 export async function serveCommand(
   args: string[],
-  factory: McpServerFactory,
+  makeFactory: () => McpServerFactory,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
   try {
@@ -213,7 +233,7 @@ export async function serveCommand(
     if (args.length !== 1 || args[0] !== "--http") {
       throw new HttpSetupError("Usage: garmin-personal-mcp serve --http");
     }
-    const server = await serveHttp(factory, env);
+    const server = await serveHttp(makeFactory(), env);
     for (const signal of ["SIGINT", "SIGTERM"] as const)
       process.once(signal, () => void server.stop());
     process.stderr.write(

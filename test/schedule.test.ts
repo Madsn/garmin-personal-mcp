@@ -1333,6 +1333,17 @@ describe("AutoRefresh", () => {
       );
     });
 
+    it("refuses a page outside the data dir when the config asks for it", async () => {
+      const outside = join(dir, "elsewhere.html");
+      writeFileSync(outside, PAGE);
+      const http = new AutoRefresh({ ...config, pagesInDataDir: true }, "linux", home(), exec);
+      for (const path of [outside, "../elsewhere.html"]) {
+        await expect(http.set({ path })).rejects.toThrow(
+          `Over HTTP, the page must be in the data dir: ${outside}`,
+        );
+      }
+    });
+
     it("accepts a page with the data block", async () => {
       writeFileSync(join(config.dataDir, "mine.html"), PAGE);
       await expect(auto("linux").set({ path: "mine.html" })).resolves.toMatchObject({

@@ -28,6 +28,7 @@ export function createParts(config: Config) {
     template,
     auto,
     (settings) => pageYear(dashboard, settings),
+    config.pagesInDataDir,
   );
   return { tools, dashboard, writer, auto };
 }
@@ -49,7 +50,7 @@ export function registerParts(parts: Parts, writeTools = true): McpServer {
   registerDashboardWriter(server, writer, writeTools);
   registerYearReview(server, dashboard, writer);
   if (writeTools) registerSchedule(server, auto);
-  registerPrompts(server, () => dashboard.load());
+  registerPrompts(server, () => dashboard.load(), writeTools);
   return server;
 }
 
@@ -66,7 +67,8 @@ export function createHttpFactory(
   config: Config,
   env: NodeJS.ProcessEnv = process.env,
 ): () => McpServer {
-  const parts = createParts(config);
+  // the token holder reads and writes pages in the data dir only
+  const parts = createParts({ ...config, pagesInDataDir: true });
   const writeTools = env[ALLOW_WRITE_TOOLS_ENV]?.trim() === "1";
   return () => registerParts(parts, writeTools);
 }

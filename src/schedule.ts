@@ -665,7 +665,7 @@ export class AutoRefresh {
         `Save the API key in ${this.config.apiKeyFile} first, with the setup command: a scheduled job cannot read the key from your MCP client`,
       );
     }
-    const page = pageTarget(this.config.dataDir, o.path);
+    const page = pageTarget(this.config.dataDir, o.path, this.config.pagesInDataDir);
     if (!existsSync(page)) {
       throw new Error(`${page} does not exist: make it first with the training-dashboard prompt`);
     }

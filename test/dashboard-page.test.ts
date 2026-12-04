@@ -21,6 +21,7 @@ import {
   needsNewCode,
   olderThan,
   pageCode,
+  pageTarget,
   withData,
   UnwritableBlockError,
   writeBlock,
@@ -3566,5 +3567,30 @@ describe("a damaged page block", () => {
       expect((readBlock(page(), "data") as { due?: string }).due).toBe("2026-11-05T07:00:00");
       expect(readBlock(page(), "widgets")).toEqual({});
     });
+  });
+});
+
+describe("pageTarget", () => {
+  const folder = join(tmpdir(), "data");
+
+  it("takes any .html path without insideDataDir", () => {
+    expect(pageTarget(folder, "/elsewhere/page.html")).toBe(join("/elsewhere", "page.html"));
+    expect(pageTarget(folder, "../page.html")).toBe(join(tmpdir(), "page.html"));
+  });
+
+  it("keeps a page in the data dir with insideDataDir", () => {
+    expect(pageTarget(folder, undefined, true)).toBe(join(folder, "garmin-dashboard.html"));
+    expect(pageTarget(folder, "sub/page.html", true)).toBe(join(folder, "sub", "page.html"));
+    expect(pageTarget(folder, join(folder, "page.html"), true)).toBe(join(folder, "page.html"));
+    // a name that starts with two dots is still in the folder
+    expect(pageTarget(folder, "..page.html", true)).toBe(join(folder, "..page.html"));
+  });
+
+  it("refuses a page outside the data dir with insideDataDir", () => {
+    for (const path of ["../page.html", "sub/../../page.html", "/elsewhere/page.html"]) {
+      expect(() => pageTarget(folder, path, true)).toThrow(
+        /^Over HTTP, the page must be in the data dir: /,
+      );
+    }
   });
 });

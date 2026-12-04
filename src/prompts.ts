@@ -27,8 +27,33 @@ export const DASHBOARD_VERSION = 3;
 /** prompts/ sits next to dist/ in the package and next to src/ in the repo. */
 const load = (name: string) => readFileSync(new URL(`../prompts/${name}`, import.meta.url), "utf8");
 
-/** `cache` gives the dashboard cache: the review prompts suggest activity names from it, never from Garmin. */
-export function registerPrompts(server: McpServer, cache: () => Promise<unknown>): void {
+/**
+ * The prompts that call writeDashboard, editDashboard or scheduleDashboardRefresh. The HTTP transport leaves
+ * them out with these tools: without them, the prompts cannot do their work.
+ */
+export const WRITE_PROMPTS: ReadonlySet<string> = new Set([
+  "training-dashboard",
+  "training-dashboard-update",
+  "dashboard-widget",
+  "dashboard-setup",
+  "dashboard-language",
+  "race-readiness",
+  "swim-readiness",
+  "train-today",
+  "week-review",
+  "block-review",
+]);
+
+/**
+ * `cache` gives the dashboard cache: the review prompts suggest activity names from it, never from Garmin.
+ * `writeTools` false leaves out the prompts of WRITE_PROMPTS.
+ */
+export function registerPrompts(
+  server: McpServer,
+  cache: () => Promise<unknown>,
+  writeTools = true,
+): void {
+  const offer = (name: string) => writeTools || !WRITE_PROMPTS.has(name);
   /** An `activity` argument that suggests the names of one board. */
   const activityArg = (description: string, board: string) =>
     completable(z.string().describe(description), async (typed) =>
@@ -53,159 +78,170 @@ export function registerPrompts(server: McpServer, cache: () => Promise<unknown>
 
   const dashboardDescription =
     "Build a personal training + recovery dashboard (volume, load, HRV, sleep) from Garmin data";
-  server.registerPrompt(
-    "training-dashboard",
-    {
-      description: dashboardDescription,
-      argsSchema: z.object({
-        weeks: z.string().describe(`Number of weeks to cover, default ${DEFAULT_WEEKS}`).optional(),
-        layout: z
-          .string()
-          .describe(
-            "preset (default): the built-in widgets; blank: an empty grid; freeform: the assistant designs the whole page",
-          )
-          .optional(),
-      }),
-    },
-    (args) => {
-      const w = wholeNumber(args.weeks);
-      // Claude Code passes arguments by position: a layout given alone arrives in weeks
-      const layout = layoutOf(arg(args.layout) === "" ? args.weeks : args.layout);
-      const text =
-        layout === "freeform"
-          ? render(renderDashboard(freeform, w), { yearFields: YEAR_FIELDS })
-          : render(renderDashboard(build, w), {
-              layout,
-              title: en.title,
-              headline: en.headline,
-              builtIn: Object.keys(BUILT_IN)
-                .map((code) => `${languageName(code)} (${code})`)
-                .join(", "),
-              layoutNote:
-                layout === "blank"
-                  ? '\nThe page is an empty grid: tell me to add widgets with "Edit layout" and "Add widget".'
-                  : "",
-            });
-      return result(dashboardDescription, text);
-    },
-  );
+  if (offer("training-dashboard"))
+    server.registerPrompt(
+      "training-dashboard",
+      {
+        description: dashboardDescription,
+        argsSchema: z.object({
+          weeks: z
+            .string()
+            .describe(`Number of weeks to cover, default ${DEFAULT_WEEKS}`)
+            .optional(),
+          layout: z
+            .string()
+            .describe(
+              "preset (default): the built-in widgets; blank: an empty grid; freeform: the assistant designs the whole page",
+            )
+            .optional(),
+        }),
+      },
+      (args) => {
+        const w = wholeNumber(args.weeks);
+        // Claude Code passes arguments by position: a layout given alone arrives in weeks
+        const layout = layoutOf(arg(args.layout) === "" ? args.weeks : args.layout);
+        const text =
+          layout === "freeform"
+            ? render(renderDashboard(freeform, w), { yearFields: YEAR_FIELDS })
+            : render(renderDashboard(build, w), {
+                layout,
+                title: en.title,
+                headline: en.headline,
+                builtIn: Object.keys(BUILT_IN)
+                  .map((code) => `${languageName(code)} (${code})`)
+                  .join(", "),
+                layoutNote:
+                  layout === "blank"
+                    ? '\nThe page is an empty grid: tell me to add widgets with "Edit layout" and "Add widget".'
+                    : "",
+              });
+        return result(dashboardDescription, text);
+      },
+    );
 
   const updateDescription =
     "Update the training dashboard with the new Garmin data; it keeps the layout, widgets and languages";
-  server.registerPrompt(
-    "training-dashboard-update",
-    {
-      description: updateDescription,
-      argsSchema: z.object({
-        weeks: z
-          .string()
-          .describe("Weeks to cover; empty = keep the weeks of the dashboard")
-          .optional(),
-        path: PATH_ARG,
-      }),
-    },
-    (args) => {
-      // Claude Code passes arguments by position: the file given alone arrives in weeks
-      const path = pathOf(args.path, args.weeks);
-      const keepWeeks = arg(args.weeks) === "" || /\.html$/i.test(arg(args.weeks));
-      return result(
-        updateDescription,
-        render(update, {
-          today: localToday(),
-          weeksArgument: keepWeeks
-            ? "no `weeks` (the page keeps its weeks)"
-            : `\`weeks\` = ${wholeNumber(args.weeks)}`,
-          pathArgument: pathPart(path),
-          pathWith: pathWith(path),
+  if (offer("training-dashboard-update"))
+    server.registerPrompt(
+      "training-dashboard-update",
+      {
+        description: updateDescription,
+        argsSchema: z.object({
+          weeks: z
+            .string()
+            .describe("Weeks to cover; empty = keep the weeks of the dashboard")
+            .optional(),
+          path: PATH_ARG,
         }),
-      );
-    },
-  );
+      },
+      (args) => {
+        // Claude Code passes arguments by position: the file given alone arrives in weeks
+        const path = pathOf(args.path, args.weeks);
+        const keepWeeks = arg(args.weeks) === "" || /\.html$/i.test(arg(args.weeks));
+        return result(
+          updateDescription,
+          render(update, {
+            today: localToday(),
+            weeksArgument: keepWeeks
+              ? "no `weeks` (the page keeps its weeks)"
+              : `\`weeks\` = ${wholeNumber(args.weeks)}`,
+            pathArgument: pathPart(path),
+            pathWith: pathWith(path),
+          }),
+        );
+      },
+    );
 
   const widgetDescription = "Make a new widget for the training dashboard from your idea";
-  server.registerPrompt(
-    "dashboard-widget",
-    {
-      description: widgetDescription,
-      argsSchema: z.object({
-        idea: z.string().describe("What the widget shows, e.g. my longest ride each month"),
-        path: PATH_ARG,
-      }),
-    },
-    (args) => {
-      // Claude Code splits the text by position: join the slots, a last word ending in .html is the file
-      const words = [arg(args.idea), arg(args.path)].filter(Boolean).join(" ");
-      const m = /^(.*?)\s*(\S+\.html)$/i.exec(words);
-      const named = arg(args.path);
-      const keepNamed = !m && named !== "" && !/\s/.test(named);
-      const path = m ? m[2] : keepNamed ? named : "";
-      const idea = m ? m[1] : keepNamed ? arg(args.idea) : words;
-      return result(
-        widgetDescription,
-        render(widgetPrompt, { idea, pathArgument: pathPart(path), pathWith: pathWith(path) }),
-      );
-    },
-  );
+  if (offer("dashboard-widget"))
+    server.registerPrompt(
+      "dashboard-widget",
+      {
+        description: widgetDescription,
+        argsSchema: z.object({
+          idea: z.string().describe("What the widget shows, e.g. my longest ride each month"),
+          path: PATH_ARG,
+        }),
+      },
+      (args) => {
+        // Claude Code splits the text by position: join the slots, a last word ending in .html is the file
+        const words = [arg(args.idea), arg(args.path)].filter(Boolean).join(" ");
+        const m = /^(.*?)\s*(\S+\.html)$/i.exec(words);
+        const named = arg(args.path);
+        const keepNamed = !m && named !== "" && !/\s/.test(named);
+        const path = m ? m[2] : keepNamed ? named : "";
+        const idea = m ? m[1] : keepNamed ? arg(args.idea) : words;
+        return result(
+          widgetDescription,
+          render(widgetPrompt, { idea, pathArgument: pathPart(path), pathWith: pathWith(path) }),
+        );
+      },
+    );
 
   const setupDescription =
     "Set up a dashboard: title, sports, the data it shows (e.g. for a coach), languages, themes, file";
-  server.registerPrompt(
-    "dashboard-setup",
-    {
-      description: setupDescription,
-      argsSchema: z.object({
-        weeks: z.string().describe(`Number of weeks to cover, default ${DEFAULT_WEEKS}`).optional(),
-      }),
-    },
-    (args) =>
-      result(
-        setupDescription,
-        render(setupPrompt, {
-          weeks: String(wholeNumber(args.weeks)),
-          today: localToday(),
-          title: en.title,
-          headline: en.headline,
-          languages: ["en", ...Object.keys(BUILT_IN)].join(", "),
-          languageNames: new Intl.ListFormat("en").format([
-            "English",
-            ...Object.keys(BUILT_IN).map(languageName),
-          ]),
-          themes: THEMES.map((t) => t.id).join(", "),
+  if (offer("dashboard-setup"))
+    server.registerPrompt(
+      "dashboard-setup",
+      {
+        description: setupDescription,
+        argsSchema: z.object({
+          weeks: z
+            .string()
+            .describe(`Number of weeks to cover, default ${DEFAULT_WEEKS}`)
+            .optional(),
         }),
-      ),
-  );
+      },
+      (args) =>
+        result(
+          setupDescription,
+          render(setupPrompt, {
+            weeks: String(wholeNumber(args.weeks)),
+            today: localToday(),
+            title: en.title,
+            headline: en.headline,
+            languages: ["en", ...Object.keys(BUILT_IN)].join(", "),
+            languageNames: new Intl.ListFormat("en").format([
+              "English",
+              ...Object.keys(BUILT_IN).map(languageName),
+            ]),
+            themes: THEMES.map((t) => t.id).join(", "),
+          }),
+        ),
+    );
 
   const languageDescription =
     "Add a language to the training dashboard (the assistant translates its texts)";
-  server.registerPrompt(
-    "dashboard-language",
-    {
-      description: languageDescription,
-      argsSchema: z.object({
-        language: z
-          .string()
-          .describe("The language, e.g. German; empty = the language of this chat")
-          .optional(),
-        path: PATH_ARG,
-      }),
-    },
-    (args) => {
-      // Claude Code passes arguments by position: the file given alone arrives in language
-      const path = pathOf(args.path, args.language);
-      const language = /\.html$/i.test(arg(args.language)) ? "" : arg(args.language);
-      return result(
-        languageDescription,
-        render(languagePrompt, {
-          language: language || "my language (the language of this chat)",
-          builtIn: Object.keys(BUILT_IN)
-            .map((code) => `${languageName(code)} (${code})`)
-            .join(", "),
-          pathArgument: pathPart(path),
-          pathWith: pathWith(path),
+  if (offer("dashboard-language"))
+    server.registerPrompt(
+      "dashboard-language",
+      {
+        description: languageDescription,
+        argsSchema: z.object({
+          language: z
+            .string()
+            .describe("The language, e.g. German; empty = the language of this chat")
+            .optional(),
+          path: PATH_ARG,
         }),
-      );
-    },
-  );
+      },
+      (args) => {
+        // Claude Code passes arguments by position: the file given alone arrives in language
+        const path = pathOf(args.path, args.language);
+        const language = /\.html$/i.test(arg(args.language)) ? "" : arg(args.language);
+        return result(
+          languageDescription,
+          render(languagePrompt, {
+            language: language || "my language (the language of this chat)",
+            builtIn: Object.keys(BUILT_IN)
+              .map((code) => `${languageName(code)} (${code})`)
+              .join(", "),
+            pathArgument: pathPart(path),
+            pathWith: pathWith(path),
+          }),
+        );
+      },
+    );
 
   const reviewDescription =
     "Review a run as a coach: planned workout against the laps, rep fade, HR drift, recovery";
@@ -252,44 +288,45 @@ export function registerPrompts(server: McpServer, cache: () => Promise<unknown>
 
   const readinessDescription =
     "Check if you are ready for a race: training block, taper, predicted time, recovery, race plan";
-  server.registerPrompt(
-    "race-readiness",
-    {
-      description: readinessDescription,
-      argsSchema: z.object({
-        date: z.string().describe("The race date, yyyy-MM-dd").optional(),
-        distance: completable(
-          z.string().describe("5k, 10k, half, marathon, or a distance in km"),
-          (typed) => DISTANCES.filter((d) => d.startsWith(arg(typed).toLowerCase())),
-        ).optional(),
-        goal: z.string().describe("Your goal time, e.g. 1:45:00; empty = no goal").optional(),
-      }),
-    },
-    (args) => {
-      // Claude Code passes arguments by position: read the date and the time by their shape from any slot
-      const words = [args.date, args.distance, args.goal].map(arg).join(" ").split(/\s+/);
-      const date = words.find((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)) ?? "";
-      const goal = words.find((w) => /^\d{1,2}:\d{2}(:\d{2})?$/.test(w)) ?? "";
-      const distance = words.filter((w) => w && w !== date && w !== goal).join(" ");
-      return result(
-        readinessDescription,
-        render(readinessPrompt, {
-          today: localToday(),
-          race: `${distance || "distance not given"} on ${date || "a date not given"}${goal ? `, goal time ${goal}` : ""}`,
-          missing:
-            date && distance
-              ? ""
-              : "The race date or distance is missing: ask me for it before you call a tool.\n",
-          goalLine: goal
-            ? `Compare it with my goal time of ${goal}: the gap, and whether the goal is realistic.`
-            : "I have no goal time: give the prediction only.",
-          planFrom: goal
-            ? "from the goal time when it is realistic, else from the prediction"
-            : "from the prediction",
+  if (offer("race-readiness"))
+    server.registerPrompt(
+      "race-readiness",
+      {
+        description: readinessDescription,
+        argsSchema: z.object({
+          date: z.string().describe("The race date, yyyy-MM-dd").optional(),
+          distance: completable(
+            z.string().describe("5k, 10k, half, marathon, or a distance in km"),
+            (typed) => DISTANCES.filter((d) => d.startsWith(arg(typed).toLowerCase())),
+          ).optional(),
+          goal: z.string().describe("Your goal time, e.g. 1:45:00; empty = no goal").optional(),
         }),
-      );
-    },
-  );
+      },
+      (args) => {
+        // Claude Code passes arguments by position: read the date and the time by their shape from any slot
+        const words = [args.date, args.distance, args.goal].map(arg).join(" ").split(/\s+/);
+        const date = words.find((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)) ?? "";
+        const goal = words.find((w) => /^\d{1,2}:\d{2}(:\d{2})?$/.test(w)) ?? "";
+        const distance = words.filter((w) => w && w !== date && w !== goal).join(" ");
+        return result(
+          readinessDescription,
+          render(readinessPrompt, {
+            today: localToday(),
+            race: `${distance || "distance not given"} on ${date || "a date not given"}${goal ? `, goal time ${goal}` : ""}`,
+            missing:
+              date && distance
+                ? ""
+                : "The race date or distance is missing: ask me for it before you call a tool.\n",
+            goalLine: goal
+              ? `Compare it with my goal time of ${goal}: the gap, and whether the goal is realistic.`
+              : "I have no goal time: give the prediction only.",
+            planFrom: goal
+              ? "from the goal time when it is realistic, else from the prediction"
+              : "from the prediction",
+          }),
+        );
+      },
+    );
 
   const swimReviewDescription =
     "Review a swim as a coach: planned workout against the laps, set fade, SWOLF and strokes, recovery";
@@ -336,91 +373,95 @@ export function registerPrompts(server: McpServer, cache: () => Promise<unknown>
 
   const swimReadinessDescription =
     "Check if you are ready for a swim event: training block, longest swim, pace, CSS, recovery";
-  server.registerPrompt(
-    "swim-readiness",
-    {
-      description: swimReadinessDescription,
-      argsSchema: z.object({
-        date: z.string().describe("The event date, yyyy-MM-dd").optional(),
-        distance: z.string().describe("The event distance, e.g. 1.9 km").optional(),
-        tests: z
-          .string()
-          .describe("Your 200 m and 400 m test times, e.g. 3:10 6:40; empty = no CSS")
-          .optional(),
-      }),
-    },
-    (args) => {
-      // Claude Code passes arguments by position: read the date and the times by their shape from any slot
-      // "3:10, 6:40" is two times; the comma of "1,9 km" stays
-      const words = [args.date, args.distance, args.tests]
-        .map(arg)
-        .join(" ")
-        .replace(/(:\d{2}),\s*/g, "$1 ")
-        .split(/\s+/);
-      const date = words.find((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)) ?? "";
-      const times = words.filter((w) => TEST_TIME.test(w));
-      const distance = words.filter((w) => w && w !== date && !times.includes(w)).join(" ");
-      return result(
-        swimReadinessDescription,
-        render(swimReadinessPrompt, {
-          today: localToday(),
-          event: `${distance || "distance not given"} on ${date || "a date not given"}`,
-          missing:
-            date && distance
-              ? ""
-              : "The event date or distance is missing: ask me for it before you call a tool.\n",
-          css: cssLine(times),
+  if (offer("swim-readiness"))
+    server.registerPrompt(
+      "swim-readiness",
+      {
+        description: swimReadinessDescription,
+        argsSchema: z.object({
+          date: z.string().describe("The event date, yyyy-MM-dd").optional(),
+          distance: z.string().describe("The event distance, e.g. 1.9 km").optional(),
+          tests: z
+            .string()
+            .describe("Your 200 m and 400 m test times, e.g. 3:10 6:40; empty = no CSS")
+            .optional(),
         }),
-      );
-    },
-  );
+      },
+      (args) => {
+        // Claude Code passes arguments by position: read the date and the times by their shape from any slot
+        // "3:10, 6:40" is two times; the comma of "1,9 km" stays
+        const words = [args.date, args.distance, args.tests]
+          .map(arg)
+          .join(" ")
+          .replace(/(:\d{2}),\s*/g, "$1 ")
+          .split(/\s+/);
+        const date = words.find((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)) ?? "";
+        const times = words.filter((w) => TEST_TIME.test(w));
+        const distance = words.filter((w) => w && w !== date && !times.includes(w)).join(" ");
+        return result(
+          swimReadinessDescription,
+          render(swimReadinessPrompt, {
+            today: localToday(),
+            event: `${distance || "distance not given"} on ${date || "a date not given"}`,
+            missing:
+              date && distance
+                ? ""
+                : "The event date or distance is missing: ask me for it before you call a tool.\n",
+            css: cssLine(times),
+          }),
+        );
+      },
+    );
 
   const trainDescription =
     "Tell if you should train hard today: the dashboard's readiness verdict, its inputs, fitness and form";
-  server.registerPrompt("train-today", { description: trainDescription }, () =>
-    result(trainDescription, render(trainPrompt, { today: localToday() })),
-  );
+  if (offer("train-today"))
+    server.registerPrompt("train-today", { description: trainDescription }, () =>
+      result(trainDescription, render(trainPrompt, { today: localToday() })),
+    );
 
   const weekDescription =
     "Review the last whole training week against the weeks before: sessions, hours, km, load and form";
-  server.registerPrompt("week-review", { description: weekDescription }, () => {
-    const today = localToday();
-    return result(
-      weekDescription,
-      render(weekPrompt, { today, week: addDays(mondayOf(today), -7) }),
-    );
-  });
+  if (offer("week-review"))
+    server.registerPrompt("week-review", { description: weekDescription }, () => {
+      const today = localToday();
+      return result(
+        weekDescription,
+        render(weekPrompt, { today, week: addDays(mondayOf(today), -7) }),
+      );
+    });
 
   const blockDescription =
     "Review the last 4 to 12 weeks as one block: load, monotony, intensity and aerobic efficiency";
-  server.registerPrompt(
-    "block-review",
-    {
-      description: blockDescription,
-      argsSchema: z.object({
-        weeks: z
-          .string()
-          .describe(
-            `Number of whole weeks in the block, ${BLOCK_MIN_WEEKS} to ${BLOCK_MAX_WEEKS}, default ${BLOCK_WEEKS}`,
-          )
-          .optional(),
-      }),
-    },
-    (args) => {
-      const today = localToday();
-      const n = wholeNumber(args.weeks, BLOCK_MIN_WEEKS, BLOCK_MAX_WEEKS, BLOCK_WEEKS);
-      const monday = mondayOf(today);
-      return result(
-        blockDescription,
-        render(blockPrompt, {
-          today,
-          weeks: String(n),
-          first: addDays(monday, -7 * n),
-          last: addDays(monday, -7),
+  if (offer("block-review"))
+    server.registerPrompt(
+      "block-review",
+      {
+        description: blockDescription,
+        argsSchema: z.object({
+          weeks: z
+            .string()
+            .describe(
+              `Number of whole weeks in the block, ${BLOCK_MIN_WEEKS} to ${BLOCK_MAX_WEEKS}, default ${BLOCK_WEEKS}`,
+            )
+            .optional(),
         }),
-      );
-    },
-  );
+      },
+      (args) => {
+        const today = localToday();
+        const n = wholeNumber(args.weeks, BLOCK_MIN_WEEKS, BLOCK_MAX_WEEKS, BLOCK_WEEKS);
+        const monday = mondayOf(today);
+        return result(
+          blockDescription,
+          render(blockPrompt, {
+            today,
+            weeks: String(n),
+            first: addDays(monday, -7 * n),
+            last: addDays(monday, -7),
+          }),
+        );
+      },
+    );
 
   const yearDescription =
     "Review a calendar year: totals, sports, months, best block, streaks, records, HRV and resting HR";

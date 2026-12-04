@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
@@ -9,6 +9,7 @@ import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadToken, serveCommand, serveHttp, tokenMatches, type HttpServer } from "../src/http";
 import { log } from "../src/log";
+import { WRITE_PROMPTS } from "../src/prompts";
 import { createHttpFactory } from "../src/server";
 
 vi.mock("../src/log", () => ({ log: vi.fn() }));
@@ -253,9 +254,12 @@ describe("tokenMatches", () => {
 describe("serveCommand", () => {
   it("fails with a message and code 1 without --http or without a token", async () => {
     const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    expect(await serveCommand([], factory, {})).toBe(1);
-    expect(await serveCommand(["--http"], factory, {})).toBe(1);
-    expect(await serveCommand(["--http"], factory, { GARMIN_MCP_HTTP_PORT: "x" })).toBe(1);
+    const make = vi.fn(() => factory);
+    expect(await serveCommand([], make, {})).toBe(1);
+    expect(await serveCommand(["--http", "--port"], make, {})).toBe(1);
+    expect(make).not.toHaveBeenCalled();
+    expect(await serveCommand(["--http"], () => factory, {})).toBe(1);
+    expect(await serveCommand(["--http"], () => factory, { GARMIN_MCP_HTTP_PORT: "x" })).toBe(1);
     const text = err.mock.calls.map((c) => String(c[0])).join("");
     expect(text).toContain("Usage: garmin-personal-mcp serve --http");
     expect(text).toContain("No bearer token");
@@ -269,7 +273,7 @@ describe("serveCommand", () => {
       GARMIN_MCP_HTTP_TOKEN: TOKEN,
       GARMIN_MCP_HTTP_PORT: String(addr().port),
     };
-    expect(await serveCommand(["--http"], factory, env)).toBe(1);
+    expect(await serveCommand(["--http"], () => factory, env)).toBe(1);
     expect(String(err.mock.calls[0]?.[0])).toBe(
       `The HTTP server did not start (EADDRINUSE) on 127.0.0.1:${addr().port}\n`,
     );
@@ -282,7 +286,7 @@ describe("serveCommand", () => {
     const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const once = vi.spyOn(process, "once").mockReturnValue(process);
     const env = { GARMIN_MCP_HTTP_TOKEN: TOKEN, GARMIN_MCP_HTTP_PORT: "0" };
-    expect(await serveCommand(["--http"], factory, env)).toBe(0);
+    expect(await serveCommand(["--http"], () => factory, env)).toBe(0);
     expect(String(err.mock.calls[0]?.[0])).toMatch(/^Listening on 127\.0\.0\.1:\d+\/mcp/);
     expect(String(err.mock.calls[0]?.[0])).not.toContain(TOKEN);
     const handlers = once.mock.calls.map((c) => c[1] as () => void);
@@ -294,7 +298,9 @@ describe("serveCommand", () => {
 describe("serveCommand help", () => {
   it.each(["--help", "-h"])("prints the help and exits 0 for serve %s", async (flag) => {
     const out = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    expect(await serveCommand([flag], factory, {})).toBe(0);
+    const make = vi.fn(() => factory);
+    expect(await serveCommand([flag], make, {})).toBe(0);
+    expect(make).not.toHaveBeenCalled();
     expect(String(out.mock.calls[0]?.[0])).toMatch(/^Usage: garmin-personal-mcp serve --http/);
   });
 });
@@ -400,6 +406,52 @@ describe("write tools", () => {
   });
 });
 
+const listOf = async (method: string, key: string) => {
+  const text = await rpc(method);
+  const data = /data: (.*)/.exec(text)?.[1] ?? text;
+  return (JSON.parse(data).result[key] as { name: string }[]).map((t) => t.name);
+};
+
+describe("write prompts", () => {
+  it("leaves out the prompts of the write tools by default, and offers them with the opt-in", async () => {
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, createHttpFactory(config(), {}));
+    const names = await listOf("prompts/list", "prompts");
+    for (const name of WRITE_PROMPTS) expect(names).not.toContain(name);
+    expect(names).toEqual(expect.arrayContaining(["run-review", "year-review"]));
+    await server?.stop();
+    await start(
+      { GARMIN_MCP_HTTP_TOKEN: TOKEN },
+      createHttpFactory(config(), { GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS: "1" }),
+    );
+    expect(await listOf("prompts/list", "prompts")).toEqual(
+      expect.arrayContaining([...WRITE_PROMPTS]),
+    );
+  });
+
+  it("lists every prompt file that names a write tool", () => {
+    const named = readdirSync(new URL("../prompts/", import.meta.url))
+      .filter((f) => f.endsWith(".md"))
+      .filter((f) =>
+        /writeDashboard|editDashboard|scheduleDashboardRefresh/.test(
+          readFileSync(new URL(`../prompts/${f}`, import.meta.url), "utf8"),
+        ),
+      )
+      // the freeform text is a layout of training-dashboard
+      .map((f) => f.replace(/\.md$/, "").replace(/-freeform$/, ""));
+    expect(new Set(named)).toEqual(WRITE_PROMPTS);
+  });
+});
+
+describe("page paths", () => {
+  it("refuses a page outside the data dir for showDashboard and getYearReview", async () => {
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, createHttpFactory(config(), {}));
+    for (const name of ["showDashboard", "getYearReview"]) {
+      const text = await rpc("tools/call", { name, arguments: { path: "/etc/page.html" } });
+      expect(text).toContain("Over HTTP, the page must be in the data dir");
+    }
+  });
+});
+
 describe("close", () => {
   it("ends while a client holds a subscriptions/listen stream open", async () => {
     await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, () => {
@@ -454,6 +506,34 @@ describe("request details", () => {
     expect(await statusOf("mcp.example")).toBe(200);
     expect(await statusOf("other.example")).toBe(200);
     expect(await statusOf("evil.example")).toBe(403);
+  });
+
+  it("waits for the client to drain and sends a large answer whole", async () => {
+    const big = "x".repeat(8 * 1024 * 1024);
+    await start({ GARMIN_MCP_HTTP_TOKEN: TOKEN }, () => {
+      const m = new McpServer({ name: "garmin-personal", version: "0.0.0" });
+      m.registerTool("big", { description: "d", inputSchema: z.object({}) }, async () => ({
+        content: [{ type: "text" as const, text: big }],
+      }));
+      return m;
+    });
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "big", arguments: {} },
+    });
+    const size = await new Promise<number>((done, fail) => {
+      const req = request(base, { method: "POST", headers }, (res) => {
+        // 8 MiB is far over the socket's buffer: the server's writes wait for drain
+        let n = 0;
+        res.on("data", (c: Buffer) => (n += c.length));
+        res.on("end", () => done(n));
+      });
+      req.on("error", fail);
+      req.end(body);
+    });
+    expect(size).toBeGreaterThan(big.length);
   });
 
   it("aborts the signal of a tool call when the client hangs up", async () => {

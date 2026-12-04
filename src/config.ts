@@ -8,6 +8,11 @@ export interface Config {
   apiKeyFile: string;
   /** Folder for .FIT files, the dashboard cache and the exercise catalogue */
   dataDir: string;
+  /**
+   * Page paths of tools must be inside dataDir: the HTTP transport sets it, so that the token holder
+   * reads, writes or schedules no page elsewhere. Not set: any .html path, as over stdio.
+   */
+  pagesInDataDir?: boolean;
 }
 
 /** `~` is the home folder, as the user types it in a shell; no shell reads a client's JSON config. */

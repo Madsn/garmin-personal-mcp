@@ -242,19 +242,21 @@ a start without arguments is unchanged. `serve --http` serves MCP (streamable HT
 `http://127.0.0.1:8765/mcp` until you stop it. It writes nothing to Garmin and uses the Personal
 API, as the stdio server does. The API key comes from the same sources as always.
 
-By default, the HTTP server leaves out the tools that write a file or add a job on your computer:
-`writeDashboard`, `editDashboard` and `scheduleDashboardRefresh`. They accept any path, so with them
-anyone who has the token can write a .html file where you can, and add a cron or Task Scheduler job.
-Over stdio only you can call them. The other tools, `showDashboard` and `downloadActivityFit` (a
-file in the fit folder of the data dir) included, stay. To get the write tools over HTTP, set
+By default, the HTTP server leaves out the tools that write a page or add a job on your computer:
+`writeDashboard`, `editDashboard` and `scheduleDashboardRefresh`. With them, anyone who has the token
+can write a page and add a cron or Task Scheduler job. The other tools, `showDashboard`,
+`downloadActivityFit` (a file in the fit folder of the data dir) and `garminGet` (any read of the
+Personal API) included, stay. To get the write tools over HTTP, set
 `GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1`, only when the token stays with you.
 
-The prompts still name these tools. Without them, the prompts that write or change a page
-(`training-dashboard`, `training-dashboard-update`, `dashboard-setup`,
-`dashboard-widget`, `dashboard-language`) cannot do their work, and the review
-prompts that start with `writeDashboard` and `preview` (`train-today`, `week-review`,
-`race-readiness`, `swim-readiness`, `block-review`) have no such tool: the assistant can use
-`getDashboardData` for the same data, which is larger. The other prompts work as over stdio.
+The prompts that call these tools are left out with them: `training-dashboard`,
+`training-dashboard-update`, `dashboard-setup`, `dashboard-widget`, `dashboard-language`,
+`train-today`, `week-review`, `race-readiness`, `swim-readiness` and `block-review`. The other
+prompts work as over stdio.
+
+Over HTTP, a page path of a tool (the `path` of `showDashboard`, `getYearReview`, and of the write
+tools when they are on) must be in the data dir. A page elsewhere is refused, also through `..`.
+Over stdio, any `.html` path works.
 
 The server refuses to start without a bearer token. Set `GARMIN_MCP_HTTP_TOKEN`, or
 `GARMIN_MCP_HTTP_TOKEN_FILE` with a file that only you can read (`chmod 600`). A file that other
