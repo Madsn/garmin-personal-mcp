@@ -7,7 +7,9 @@ that an agent breaks most often.
 ## What this is
 
 A stdio MCP server in TypeScript (Node.js 22 or later) for the read-only Garmin Connect Personal
-API. The client starts `dist/index.js` and speaks JSON-RPC over stdin and stdout. The server gives
+API. The client starts `dist/index.js` and speaks JSON-RPC over stdin and stdout. `serve --http`
+(`src/http.ts`) is an opt-in streamable HTTP transport with a bearer token, which shares one set of
+parts between requests and leaves out the write and schedule tools by default. The server gives
 tools, prompts (`prompts/*.md`) and a dashboard page (`src/page/`, built into
 `dist/dashboard.html`). `showDashboard` also shows that page inside the chat, as an MCP App.
 

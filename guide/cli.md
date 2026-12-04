@@ -239,8 +239,15 @@ each system.
 
 An opt-in transport for an assistant that cannot start a local process. The default stays stdio:
 a start without arguments is unchanged. `serve --http` serves MCP (streamable HTTP) at
-`http://127.0.0.1:8765/mcp` until you stop it. It is read-only and uses the Personal API, as the
-stdio server does. The API key comes from the same sources as always.
+`http://127.0.0.1:8765/mcp` until you stop it. It writes nothing to Garmin and uses the Personal
+API, as the stdio server does. The API key comes from the same sources as always.
+
+By default, the HTTP server leaves out the tools that write a file or add a job on your computer:
+`writeDashboard`, `editDashboard` and `scheduleDashboardRefresh`. They accept any path, so with them
+anyone who has the token can write a .html file where you can, and add a cron or Task Scheduler job.
+Over stdio only you can call them. The other tools, `showDashboard` and `downloadActivityFit` (a
+file in the fit folder of the data dir) included, stay. To get the write tools over HTTP, set
+`GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1`, only when the token stays with you.
 
 The server refuses to start without a bearer token. Set `GARMIN_MCP_HTTP_TOKEN`, or
 `GARMIN_MCP_HTTP_TOKEN_FILE` with a file that only you can read (`chmod 600`). A file that other
@@ -250,8 +257,21 @@ characters, without spaces. Make one with `openssl rand -hex 32`.
 ```bash
 GARMIN_MCP_HTTP_TOKEN_FILE=~/.config/garmin-mcp/http-token \
   npx -y @indaco/garmin-personal-mcp@latest serve --http
-curl -H "Authorization: Bearer $(cat ~/.config/garmin-mcp/http-token)" http://127.0.0.1:8765/mcp
 ```
+
+To test it, send an `initialize` request with POST. It answers 200 with the server name and
+version:
+
+```bash
+curl -X POST http://127.0.0.1:8765/mcp \
+  -H "Authorization: Bearer $(cat ~/.config/garmin-mcp/http-token)" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+```
+
+A GET request answers 405 by design: the server has no stream to give on GET, so a browser or a
+plain `curl` of the address does not show that it works.
 
 - Each request needs the header `Authorization: Bearer <token>`. Without it, or with another token, the answer
   is 401. A static token is the only way to sign in.
@@ -260,6 +280,8 @@ curl -H "Authorization: Bearer $(cat ~/.config/garmin-mcp/http-token)" http://12
   Behind a reverse proxy, put the public host name in `GARMIN_MCP_HTTP_ALLOWED_HOSTS` (a comma list).
 - The server has no TLS. To reach it from another machine, use a reverse proxy with HTTPS: the token
   goes in clear text on plain HTTP.
+- `GARMIN_MCP_HTTP_ALLOW_WRITE_TOOLS=1` offers the write tools, as above. Another value is not an opt-in.
+- A port that is taken ends the start with the error code in the message, for example `EADDRINUSE`.
 - The token and the API key are never in the log or in an answer. The address goes to stderr and the
   log, and stdout is not used.
 

@@ -107,9 +107,10 @@ Where each part of the server and the page is.
 
 | File                                 | Content                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `src/index.ts`                       | the entry point: the stdio server, or a command of `src/cli.ts`                      |
+| `src/index.ts`                       | the entry point: the stdio server, `serve --http`, or a command of `src/cli.ts`      |
+| `src/http.ts`                        | the opt-in streamable HTTP transport: bearer token, Host and Origin checks, shutdown |
 | `src/cli.ts`                         | the `info`, `doctor`, `setup`, `refresh` and `schedule` commands                     |
-| `src/server.ts`                      | the MCP server with its tools and prompts                                            |
+| `src/server.ts`                      | the parts, and the MCP server with its tools and prompts, for stdio and for HTTP     |
 | `src/api-client.ts`                  | HTTP, the token and the retries                                                      |
 | `src/tools.ts`, `src/fit.ts`         | the tools and the .FIT decoder                                                       |
 | `src/dashboard.ts`                   | the `getDashboardData` tool and its cache                                            |
